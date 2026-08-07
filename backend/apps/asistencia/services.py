@@ -96,15 +96,20 @@ def registrar_asistencia(
     venta_id=None,
     autorizado_por_id=None,
     motivo_autorizacion=None,
+    cliente_id=None,
+    sede_id=None,
     using='default',
 ):
     """Registra un ingreso al gimnasio (RF-15, sin biometría).
 
     :param usuario: el usuario autenticado que opera el mostrador (de cuya
-        sede sale ``sede_id``, no del cuerpo de la petición).
-    :param metodo: ``Asistencia.MetodoAsistencia.MANUAL_CEDULA`` o
-        ``SESION_ANONIMA``. ``HUELLA`` queda modelado pero no se acepta aquí
-        todavía: el lector no existe.
+        sede sale ``sede_id``, no del cuerpo de la petición). Es ``None``
+        cuando quien registra es el LECTOR DE HUELLA, que no es una persona;
+        en ese caso la sede llega en ``sede_id`` -- la del propio lector.
+    :param metodo: ``MANUAL_CEDULA``, ``SESION_ANONIMA`` o ``HUELLA``.
+    :param cliente_id: obligatorio si ``metodo='huella'``. El agente ya
+        identificó a la persona comparando contra las plantillas de su sede,
+        así que aquí no se vuelve a buscar por cédula.
     :param cedula: obligatoria si ``metodo='manual_cedula'``.
     :param venta_id: obligatoria si ``metodo='sesion_anonima'`` (CHECK
         ``ck_asist_anonima``: una sesión anónima siempre viene de una venta).
@@ -122,7 +127,10 @@ def registrar_asistencia(
     from apps.organizacion.models import Usuario
     from apps.ventas.models import Venta
 
-    sede_id = _resolver_sede_usuario(usuario, using=using)
+    # La sede sale del lector cuando quien registra es el lector, y del
+    # usuario cuando lo hace una persona. Nunca del cuerpo de la petición.
+    if sede_id is None:
+        sede_id = _resolver_sede_usuario(usuario, using=using)
     if sede_id is None:
         raise AsistenciaError(
             'No se pudo determinar la sede del usuario autenticado: debe '
@@ -154,11 +162,19 @@ def registrar_asistencia(
         if cliente is None:
             raise AsistenciaError(f'No existe un cliente con la cédula "{cedula}".')
         con_membresia_vigente = cliente_tiene_membresia_vigente(cliente.id, using=using)
-    else:
-        raise AsistenciaError(
-            f'Método de ingreso "{metodo}" no disponible: el lector de '
-            'huella todavía no está instalado.'
+    elif metodo == Asistencia.MetodoAsistencia.HUELLA:
+        if not cliente_id:
+            raise AsistenciaError('Falta el cliente identificado por el lector.')
+        cliente = (
+            Cliente.objects.using(using)
+            .filter(pk=cliente_id, eliminado_en__isnull=True)
+            .first()
         )
+        if cliente is None:
+            raise AsistenciaError('El cliente identificado ya no existe.')
+        con_membresia_vigente = cliente_tiene_membresia_vigente(cliente.id, using=using)
+    else:
+        raise AsistenciaError(f'Método de ingreso "{metodo}" no reconocido.')
 
     autorizado_por = None
     motivo_final = None
@@ -167,6 +183,16 @@ def registrar_asistencia(
         # Decisión 12: sin membresía vigente, el ingreso exige autorización
         # nominal -- quién y por qué, no solo un booleano.
         if not autorizado_por_id or not motivo_autorizacion or not motivo_autorizacion.strip():
+            if metodo == Asistencia.MetodoAsistencia.HUELLA:
+                # Este texto lo lee el SOCIO en la pantalla del lector, no un
+                # operador: nombrarle `autorizado_por_id` no le diría nada, y
+                # además nadie puede autorizar desde ahí -- el lector está
+                # solo en la puerta. Se le manda al mostrador, que es donde
+                # una persona con permiso sí puede dejarlo pasar.
+                raise AsistenciaError(
+                    f'{cliente.nombre}: tu membresía no está vigente. '
+                    'Acércate al mostrador.'
+                )
             raise AsistenciaError(
                 f'{cliente.nombre} no tiene una membresía vigente: el '
                 'ingreso exige indicar quién autoriza (autorizado_por_id) y '

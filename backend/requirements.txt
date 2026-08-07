@@ -23,6 +23,11 @@ gunicorn==26.0.0
 # Solo se activa en `config/settings/prod.py`.
 whitenoise==6.12.0
 
+# Cifrado de las plantillas de huella (RF-15). Se guardan cifradas con Fernet
+# usando BIOMETRIA_KEY: una huella no se puede cambiar como una contraseña, así
+# que un volcado de la base no puede dejarlas legibles.
+cryptography==50.0.0
+
 # Dependencias transitivas, fijadas para que el despliegue sea reproducible.
 asgiref==3.12.1
 packaging==26.2

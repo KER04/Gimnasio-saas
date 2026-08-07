@@ -183,6 +183,34 @@ def _tenant_id_desde_jwt(request):
     return token.payload.get('tenant_id')
 
 
+def _tenant_id_desde_token_dispositivo(request):
+    """Extrae el gimnasio de un ``Authorization: Dispositivo <tenant>.<secreto>``.
+
+    El agente biométrico del mostrador no manda ninguna de las tres vías
+    habituales: su credencial no es un JWT, no tiene sesión de navegador, y
+    mientras el sistema viva en un dominio único (el que asigna el PaaS, hasta
+    que haya uno propio con comodín) tampoco hay subdominio del que deducir el
+    gimnasio. Sin gimnasio, RLS no devolvería ningún lector y el token jamás
+    validaría: el lector no podría autenticarse nunca.
+
+    Que el gimnasio venga en la cabecera aquí NO es el agujero que sí sería
+    ``X-Tenant``: allí el cliente escribe un gimnasio cualquiera sin
+    demostrar nada; aquí la parte que lo acompaña es un secreto que
+    ``AutenticacionDispositivo`` verifica contra el hash guardado. Un id de
+    gimnasio sin su secreto solo consigue un 401.
+
+    Nunca lanza: una cabecera rota se trata como "no hay token".
+    """
+    from apps.clientes.auth_dispositivo import ESQUEMA, partir_token
+
+    encabezado = request.META.get('HTTP_AUTHORIZATION', '')
+    if not encabezado.startswith(f'{ESQUEMA} '):
+        return None
+
+    tenant_id, _secreto = partir_token(encabezado[len(ESQUEMA) + 1:].strip())
+    return tenant_id
+
+
 def _tenant_por_id(tenant_id):
     from apps.plataforma.models import Tenant
 
@@ -322,9 +350,18 @@ class TenantMiddleware:
                     )
             tenant = _tenant_por_id(tenant_id_jwt)
         else:
-            tenant = _tenant_por_usuario_sesion(request)
-            if tenant is None:
-                tenant = _resolver_tenant_por_subdominio_o_header(request)
+            # El lector biométrico lleva su gimnasio en el propio token: es la
+            # única vía que le sirve (no es un JWT, no tiene sesión y puede no
+            # haber subdominio). Va antes que la sesión porque el agente no
+            # tiene ninguna, y después del JWT porque una persona autenticada
+            # nunca debería estar mandando además un token de lector.
+            tenant_id_lector = _tenant_id_desde_token_dispositivo(request)
+            if tenant_id_lector is not None:
+                tenant = _tenant_por_id(tenant_id_lector)
+            else:
+                tenant = _tenant_por_usuario_sesion(request)
+                if tenant is None:
+                    tenant = _resolver_tenant_por_subdominio_o_header(request)
 
         request.tenant = tenant
         request.tenant_id = tenant.id if tenant is not None else None

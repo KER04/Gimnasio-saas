@@ -33,6 +33,19 @@ environ.Env.read_env(BASE_DIR / '.env')
 # reventar en lugar de arrancar con una clave insegura.
 SECRET_KEY = env('DJANGO_SECRET_KEY')
 
+# Clave Fernet con la que se cifran las plantillas biométricas antes de
+# guardarlas (RF-15, Ley 1581). Ver `apps.clientes.biometria`.
+#
+# SEPARADA de DJANGO_SECRET_KEY a propósito: la de Django se rota cuando se
+# sospecha de ella y lo peor que pasa es que caduquen las sesiones; rotar
+# esta exige descifrar y volver a cifrar cada plantilla, y perderla obliga a
+# reenrolar a todos los socios. Compartirlas ataría dos cosas con riesgos y
+# ciclos de vida muy distintos.
+#
+# Con valor por defecto vacío: un servidor que no use biometría debe poder
+# arrancar. Quien intente enrolar sin ella recibe un mensaje que lo explica.
+BIOMETRIA_KEY = env('BIOMETRIA_KEY', default='')
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DJANGO_DEBUG', default=False)
 

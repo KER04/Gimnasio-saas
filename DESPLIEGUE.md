@@ -63,6 +63,7 @@ Los nombres NO son los genéricos de un tutorial: este proyecto lee los suyos.
 | `DB_DDL_USER` | `${{Postgres.PGUSER}}` (el superusuario) |
 | `DB_DDL_PASSWORD` | `${{Postgres.PGPASSWORD}}` |
 | `REDIS_URL` | opcional pero recomendado, ver más abajo |
+| `BIOMETRIA_KEY` | solo si vas a usar lectores de huella (ver abajo) |
 
 `DJANGO_ALLOWED_HOSTS` con `*` sirve para el primer arranque, pero déjalo con
 el dominio real en cuanto lo tengas: con `*` cualquiera puede servir tu API
@@ -73,6 +74,27 @@ Generar la clave secreta:
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(64))"
 ```
+
+### `BIOMETRIA_KEY`
+
+Cifra las plantillas de huella guardadas en `huellas_clientes`. Sin ella los
+endpoints de biometría responden 503 con un mensaje claro; el resto del
+sistema funciona igual, así que solo hace falta si vas a instalar lectores.
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Es **aparte** de `DJANGO_SECRET_KEY` a propósito: la clave de Django se rota
+cuando se sospecha de una filtración y lo único que se pierde son sesiones y
+enlaces de recuperación. Rotar esta obliga a **volver a enrolar a todo el
+mundo, dedo por dedo**, porque las plantillas viejas dejan de descifrarse. Si
+la pierdes, no hay forma de recuperarlas: guárdala donde guardas las claves
+de la base de datos, no en el repositorio.
+
+Una huella tampoco se puede cambiar como una contraseña. Por eso se cifra
+además de estar bajo RLS: un volcado de la base robado no puede dejarlas
+legibles.
 
 ---
 
