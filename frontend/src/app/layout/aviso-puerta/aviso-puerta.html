@@ -1,54 +1,42 @@
-<!-- Arriba y centrado: es donde se mira cuando alguien entra por la puerta.
-     Se superpone al header los seis segundos que dura, a propósito -- si tapa
-     algo, es justo lo que hay que mirar. -->
+<!-- Arriba a la derecha: se ve sin tapar el contenido, que es donde está
+     trabajando quien no está en la puerta. -->
 @if (sePinta() && ingreso(); as entrada) {
-<div class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[min(30rem,calc(100vw-2rem))]"
+<div class="fixed top-4 right-4 z-[60] w-[min(21rem,calc(100vw-2rem))]"
      role="status" aria-live="polite">
-  <div class="rounded-xl bg-surface-container-lowest shadow-xl overflow-hidden">
-    <div class="flex items-start gap-3.5 p-4">
-      <span class="flex items-center justify-center size-11 shrink-0 rounded-full"
+  <div class="rounded-xl bg-surface-container-lowest shadow-lg overflow-hidden">
+    <div class="flex items-start gap-3 p-3.5">
+      <span class="flex items-center justify-center size-8 shrink-0 rounded-full"
             [class.bg-success-bg]="entrada.paso"
             [class.text-success-text]="entrada.paso"
             [class.bg-danger-bg]="!entrada.paso"
             [class.text-danger-text]="!entrada.paso"
             aria-hidden="true">
-        <span class="material-symbols-outlined text-[26px]">
+        <span class="material-symbols-outlined text-[20px]">
           {{ entrada.paso ? 'how_to_reg' : 'do_not_disturb_on' }}
         </span>
       </span>
 
       <div class="min-w-0 flex-1">
-        <div class="flex items-baseline gap-2 flex-wrap">
-          <p class="text-headline-md text-on-surface truncate">{{ entrada.titulo }}</p>
-          <span [class]="entrada.paso ? 'badge-success' : 'badge-danger'">
-            {{ entrada.paso ? 'Adelante' : 'No pasa' }}
-          </span>
-        </div>
-
-        @if (entrada.mensaje) {
-          <!-- Hasta tres líneas: el mensaje del antipassback es largo y
-               cortarlo en seco dejaría al operario sin saber por qué. -->
-          <p class="text-sm text-on-surface-variant mt-1 line-clamp-3">{{ entrada.mensaje }}</p>
-        }
-
-        <p class="text-xs text-on-surface-variant mt-1.5">
-          Entrada por huella · {{ hora(entrada.momento) }}
-        </p>
+        <p class="text-sm font-medium text-on-surface truncate">{{ entrada.titulo }}</p>
+        <!-- Una línea: aquí solo hace falta saber QUÉ pasó. El motivo
+             completo lo lee el socio en la pantalla del lector, y quien
+             atiende lo tiene entero en Control de acceso. -->
+        <p class="text-xs mt-0.5 truncate"
+           [class.text-success-text]="entrada.paso"
+           [class.text-danger-text]="!entrada.paso">{{ resumen(entrada) }}</p>
       </div>
 
-      <button type="button" class="btn-icon shrink-0 -mt-1 -mr-1"
+      <button type="button" class="btn-icon shrink-0 -mt-0.5 -mr-0.5"
               aria-label="Descartar" (click)="cerrar()">
-        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
       </button>
     </div>
 
-    <!-- Barra que se agota: dice sin palabras que el aviso se va solo, y
-         cuánto queda. Sin ella parece que se cerró por su cuenta. -->
-    <div class="h-1 bg-surface-container-high">
-      <!-- El @for existe para RECREAR la barra en cada ingreso nuevo: una
-           animación CSS solo arranca al crearse el elemento, así que si
-           entra alguien mientras el aviso sigue en pantalla, la barra se
-           quedaría donde estaba y se cerraría antes de tiempo. -->
+    <!-- El @for existe para RECREAR la barra en cada ingreso nuevo: una
+         animación CSS solo arranca al crearse el elemento, así que si entra
+         alguien mientras el aviso sigue en pantalla, la barra se quedaría
+         donde estaba y mentiría sobre el tiempo que queda. -->
+    <div class="h-0.5 bg-surface-container-high">
       @for (clave of [novedades()]; track clave) {
         <div class="h-full barra-tiempo"
              [class.bg-success-text]="entrada.paso"

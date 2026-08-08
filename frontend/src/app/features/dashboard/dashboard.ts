@@ -74,6 +74,45 @@ export class Dashboard {
     () => this.porVencer().filter((m) => m.dias_restantes <= 0).length,
   );
 
+  /**
+   * Cuántas filas se enseñan de cada lista antes de mandar a su pantalla.
+   *
+   * Un panel es un vistazo, no un listado: con veinte deudores en pantalla
+   * deja de verse de un golpe cuál es el estado del gimnasio, que es lo
+   * único que aporta frente a entrar en cada módulo.
+   */
+  private static readonly FILAS = 5;
+
+  protected readonly porVencerVisibles = computed(() =>
+    this.porVencer().slice(0, Dashboard.FILAS),
+  );
+  protected readonly porVencerRestantes = computed(() =>
+    Math.max(0, this.porVencer().length - Dashboard.FILAS),
+  );
+
+  protected readonly deudores = computed(() => this.cartera()?.deudores ?? []);
+  protected readonly deudoresVisibles = computed(() => this.deudores().slice(0, Dashboard.FILAS));
+  protected readonly deudoresRestantes = computed(() =>
+    Math.max(0, this.deudores().length - Dashboard.FILAS),
+  );
+
+  protected readonly bajoMinimoVisibles = computed(() =>
+    this.bajoMinimo().slice(0, Dashboard.FILAS),
+  );
+  protected readonly bajoMinimoRestantes = computed(() =>
+    Math.max(0, this.bajoMinimo().length - Dashboard.FILAS),
+  );
+
+  protected readonly ingresosVisibles = computed(() => this.ingresosHoy().slice(0, Dashboard.FILAS));
+  protected readonly ingresosRestantes = computed(() =>
+    Math.max(0, this.ingresosHoy().length - Dashboard.FILAS),
+  );
+
+  /** Fecha de hoy, escrita: encabeza el panel y sitúa lo que se está viendo. */
+  protected readonly fechaDeHoy = computed(() =>
+    new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }),
+  );
+
   constructor() {
     const hoy = hoyISO();
     const sede = this.sedeId();
@@ -143,6 +182,23 @@ export class Dashboard {
 
   protected claseVencimiento(dias: number): string {
     return dias <= 0 ? 'badge-danger' : 'badge-warning';
+  }
+
+  /**
+   * Iniciales para el círculo que acompaña a cada nombre.
+   *
+   * Una foto no hay, pero dos letras bastan para que la lista se recorra con
+   * la vista en vez de leyéndola entera: es lo que convierte un listado en
+   * algo que se mira de un vistazo.
+   */
+  protected iniciales(nombre: string | null | undefined): string {
+    const partes = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) {
+      return '—';
+    }
+    const primera = partes[0][0];
+    const segunda = partes.length > 1 ? partes[partes.length - 1][0] : '';
+    return (primera + segunda).toUpperCase();
   }
 
   protected hora(iso: string): string {

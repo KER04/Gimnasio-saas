@@ -128,6 +128,32 @@ export class AvisoPuerta implements OnDestroy {
    * depender de cuándo le toque revisar. */
   protected readonly sePinta = computed(() => this.visible() && !this.enControlDeAcceso());
 
+  /**
+   * Una línea, no el mensaje entero.
+   *
+   * El del servidor está escrito para que lo lea el SOCIO en la pantalla del
+   * lector: explica el antipassback y hasta aclara que no es un error. Ahí
+   * hace falta; en una esquina de la pantalla de otra persona, no. Aquí solo
+   * importa saber que alguien se quedó fuera y por qué, en un vistazo.
+   */
+  protected resumen(entrada: UltimoIngreso): string {
+    if (entrada.paso) {
+      return `Entró a las ${this.hora(entrada.momento)}`;
+    }
+    const mensaje = entrada.mensaje ?? '';
+    if (mensaje.includes('antipassback')) {
+      return 'Ya había entrado hace poco';
+    }
+    if (mensaje.includes('membresía')) {
+      return 'Sin membresía vigente';
+    }
+    if (entrada.titulo === 'No reconocido') {
+      return 'No se le identificó';
+    }
+    // Cualquier otro motivo: la primera frase, que es la que dice qué pasa.
+    return mensaje.split('.')[0] || 'No pudo entrar';
+  }
+
   protected hora(iso: string): string {
     return new Date(iso).toLocaleTimeString('es-CO', {
       hour: '2-digit',

@@ -1,198 +1,321 @@
 <div class="flex flex-col gap-5">
-  <div class="rounded-xl bg-primary px-5 py-5 sm:px-6">
-    <h1 class="text-headline-lg-mobile sm:text-headline-lg text-on-primary">
-      {{ saludo() }}{{ nombreUsuario() ? ', ' + nombreUsuario() : '' }}
-    </h1>
-    <p class="mt-1 text-body-md text-primary-fixed">
-      Esto es lo que pasa hoy en {{ nombreGimnasio() }}.
-    </p>
+  <!-- Encabezado. El saludo y el nombre del gimnasio se quedan: es la
+       pantalla de entrada y conviene que reciba, no que informe a secas. La
+       fecha a la derecha sitúa todo lo que viene debajo, que es "hoy". -->
+  <div class="rounded-xl bg-primary px-5 py-5 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-headline-lg-mobile sm:text-headline-lg text-on-primary">
+        {{ saludo() }}{{ nombreUsuario() ? ', ' + nombreUsuario() : '' }}
+      </h1>
+      <p class="mt-1 text-body-md text-primary-fixed">
+        Esto es lo que pasa hoy en {{ nombreGimnasio() }}@if (nombreSede(); as sede) {, {{ sede }}}.
+      </p>
+    </div>
+    <span class="inline-flex items-center gap-2 rounded-full bg-on-primary/15 px-3.5 py-2
+                 text-sm font-medium text-on-primary first-letter:uppercase">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>
+      {{ fechaDeHoy() }}
+    </span>
   </div>
 
   @if (cargando()) {
     <div class="card-base p-8 text-center text-sm text-on-surface-variant">Cargando el panel…</div>
   } @else {
+
     <!-- ===== Cifras del día ===== -->
     @if (puedeVerReportes()) {
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <a routerLink="/reportes" class="card-base p-5 transition-colors hover:bg-surface-container-low">
-          <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Caja de hoy</p>
-          <p class="mt-1 font-display text-2xl font-bold text-success-text">{{ dinero(cajaHoy()) }}</p>
-          <p class="mt-1 text-xs text-on-surface-variant">
-            Dinero recibido hoy@if (nombreSede(); as sede) { en {{ sede }}}
-          </p>
+        <a routerLink="/reportes"
+           class="card-base p-5 transition-colors hover:bg-surface-container-low
+                  flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Caja de hoy</p>
+            <p class="mt-2 font-display text-2xl font-bold text-success-text">{{ dinero(cajaHoy()) }}</p>
+          </div>
+          <span class="flex items-center justify-center size-9 shrink-0 rounded-lg
+                       bg-success-bg text-success-text" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">payments</span>
+          </span>
         </a>
 
-        <a routerLink="/reportes" class="card-base p-5 transition-colors hover:bg-surface-container-low">
-          <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Por cobrar</p>
-          <p
-            class="mt-1 font-display text-2xl font-bold"
-            [class]="(cartera()?.totales?.saldo ?? '0') === '0.00' ? 'text-on-surface' : 'text-warning-text'"
-          >{{ dinero(cartera()?.totales?.saldo ?? '0') }}</p>
-          <p class="mt-1 text-xs text-on-surface-variant">
-            {{ cartera()?.totales?.clientes ?? 0 }} cliente(s) con saldo · todo el gimnasio
-          </p>
+        <a routerLink="/reportes"
+           class="card-base p-5 transition-colors hover:bg-surface-container-low
+                  flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Por cobrar</p>
+            <p class="mt-2 font-display text-2xl font-bold"
+               [class]="(cartera()?.totales?.saldo ?? '0') === '0.00' ? 'text-on-surface' : 'text-warning-text'"
+            >{{ dinero(cartera()?.totales?.saldo ?? '0') }}</p>
+          </div>
+          <span class="flex items-center justify-center size-9 shrink-0 rounded-lg
+                       bg-warning-bg text-warning-text" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+          </span>
         </a>
 
-        <a routerLink="/asistencia" class="card-base p-5 transition-colors hover:bg-surface-container-low">
-          <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Ingresos de hoy</p>
-          <p class="mt-1 font-display text-2xl font-bold text-on-surface">{{ ingresosHoy().length }}</p>
-          <p class="mt-1 text-xs text-on-surface-variant">Accesos registrados</p>
+        <a routerLink="/asistencia"
+           class="card-base p-5 transition-colors hover:bg-surface-container-low
+                  flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Ingresos de hoy</p>
+            <p class="mt-2 font-display text-2xl font-bold text-on-surface">
+              {{ ingresosHoy().length }}
+            </p>
+          </div>
+          <span class="flex items-center justify-center size-9 shrink-0 rounded-lg
+                       bg-primary-container/20 text-primary" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">login</span>
+          </span>
         </a>
 
-        <a routerLink="/membresias" class="card-base p-5 transition-colors hover:bg-surface-container-low">
-          <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Por vencer</p>
-          <p
-            class="mt-1 font-display text-2xl font-bold"
-            [class]="vencimientosUrgentes() > 0 ? 'text-danger-text' : 'text-on-surface'"
-          >{{ porVencer().length }}</p>
-          <p class="mt-1 text-xs text-on-surface-variant">
-            @if (vencimientosUrgentes() > 0) {
-              {{ vencimientosUrgentes() }} ya vencida(s) o vence(n) hoy
-            } @else {
-              Membresías próximas a vencer
-            }
-          </p>
+        <a routerLink="/membresias"
+           class="card-base p-5 transition-colors hover:bg-surface-container-low
+                  flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-label-sm uppercase tracking-wider text-on-surface-variant">Por vencer</p>
+            <p class="mt-2 font-display text-2xl font-bold"
+               [class]="vencimientosUrgentes() > 0 ? 'text-danger-text' : 'text-on-surface'"
+            >{{ porVencer().length }}</p>
+          </div>
+          <span class="flex items-center justify-center size-9 shrink-0 rounded-lg"
+                [class.bg-danger-bg]="vencimientosUrgentes() > 0"
+                [class.text-danger-text]="vencimientosUrgentes() > 0"
+                [class.bg-surface-container-high]="vencimientosUrgentes() === 0"
+                [class.text-on-surface-variant]="vencimientosUrgentes() === 0"
+                aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">event_busy</span>
+          </span>
         </a>
       </div>
     }
 
-    <div class="grid gap-5 xl:grid-cols-2 xl:items-start">
-      <!-- ===== Membresías por vencer ===== -->
-      @if (puedeVerReportes()) {
-        <div class="card-base overflow-hidden">
-          <div class="bg-surface-container-highest px-4 py-3">
-            <p class="text-sm font-semibold text-on-surface">Membresías por vencer</p>
-            <p class="text-xs text-on-surface-variant">
-              A quién hay que llamar. El umbral lo decide la configuración del gimnasio.
-            </p>
-          </div>
+    <!-- Lo que reclama atención a la izquierda, lo que solo se consulta a la
+         derecha: se lee en el orden en que se actúa. -->
+    <div class="grid gap-5 xl:grid-cols-[1fr_360px] xl:items-start">
+      <div class="flex flex-col gap-5">
 
-          @if (porVencer().length === 0) {
-            <p class="px-4 py-8 text-center text-sm text-on-surface-variant">
-              Ninguna membresía está por vencer.
-            </p>
-          } @else {
-            <ul class="divide-y divide-outline-variant max-h-80 overflow-y-auto">
-              @for (m of porVencer(); track m.id) {
-                <li>
-                  <a
-                    [routerLink]="['/clientes', m.cliente_id]"
-                    class="flex items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-surface-container-low"
-                  >
-                    <span class="min-w-0">
-                      <span class="block truncate text-sm font-medium text-on-surface">{{ m.cliente_nombre }}</span>
-                      <span class="block text-xs text-on-surface-variant">
-                        {{ m.plan_nombre }} · Tel. {{ m.cliente_telefono }}
+        <!-- ===== Membresías por vencer ===== -->
+        @if (puedeVerReportes()) {
+          <section class="card-base overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-on-surface-variant"
+                      aria-hidden="true">event_busy</span>
+                <h2 class="text-sm font-semibold text-on-surface">Membresías por vencer</h2>
+              </div>
+              @if (porVencer().length > 0) {
+                <a routerLink="/membresias"
+                   class="shrink-0 text-xs font-medium text-primary hover:underline">Ver todas</a>
+              }
+            </div>
+
+            @if (porVencer().length === 0) {
+              <div class="px-4 pb-8 pt-2 flex flex-col items-center gap-2 text-center">
+                <span class="flex items-center justify-center size-12 rounded-full
+                             bg-success-bg text-success-text" aria-hidden="true">
+                  <span class="material-symbols-outlined">check_circle</span>
+                </span>
+                <p class="text-sm text-on-surface">Ninguna membresía está por vencer.</p>
+                <p class="text-xs text-on-surface-variant">Todo al día.</p>
+              </div>
+            } @else {
+              <ul class="divide-y divide-outline-variant">
+                @for (m of porVencerVisibles(); track m.id) {
+                  <li>
+                    <a [routerLink]="['/clientes', m.cliente_id]"
+                       class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low">
+                      <span class="flex items-center justify-center size-9 shrink-0 rounded-full
+                                   bg-surface-container-high text-xs font-semibold text-on-surface-variant"
+                            aria-hidden="true">{{ iniciales(m.cliente_nombre) }}</span>
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium text-on-surface">{{ m.cliente_nombre }}</span>
+                        <span class="block truncate text-xs text-on-surface-variant">
+                          {{ m.plan_nombre }} · {{ m.cliente_telefono }}
+                        </span>
                       </span>
-                    </span>
-                    <span [class]="claseVencimiento(m.dias_restantes)">{{ textoVencimiento(m.dias_restantes) }}</span>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
-
-      <!-- ===== Quién debe ===== -->
-      @if (puedeVerReportes() && cartera(); as c) {
-        <div class="card-base overflow-hidden">
-          <div class="bg-surface-container-highest px-4 py-3">
-            <p class="text-sm font-semibold text-on-surface">Quién debe</p>
-            <p class="text-xs text-on-surface-variant">Saldos pendientes de cobro.</p>
-          </div>
-
-          @if (c.deudores.length === 0) {
-            <p class="px-4 py-8 text-center text-sm text-on-surface-variant">
-              Nadie debe nada. Todas las ventas están cobradas.
-            </p>
-          } @else {
-            <ul class="divide-y divide-outline-variant max-h-80 overflow-y-auto">
-              @for (d of c.deudores; track d.cliente_id) {
-                <li>
-                  <a
-                    [routerLink]="['/clientes', d.cliente_id]"
-                    [queryParams]="{ tab: 'deuda' }"
-                    class="flex items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-surface-container-low"
-                  >
-                    <span class="min-w-0">
-                      <span class="block truncate text-sm font-medium text-on-surface">{{ d.cliente_nombre }}</span>
-                      <span class="block text-xs text-on-surface-variant">{{ d.ventas.length }} venta(s)</span>
-                    </span>
-                    <span class="font-semibold text-warning-text">{{ dinero(d.saldo_total) }}</span>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
-
-      <!-- ===== Inventario bajo mínimo ===== -->
-      @if (puedeVerInventario()) {
-        <div class="card-base overflow-hidden">
-          <div class="bg-surface-container-highest px-4 py-3">
-            <p class="text-sm font-semibold text-on-surface">Reponer inventario</p>
-            <p class="text-xs text-on-surface-variant">Productos en su mínimo o por debajo.</p>
-          </div>
-
-          @if (bajoMinimo().length === 0) {
-            <p class="px-4 py-8 text-center text-sm text-on-surface-variant">
-              Nada por reponer: todo está por encima del mínimo.
-            </p>
-          } @else {
-            <ul class="divide-y divide-outline-variant max-h-80 overflow-y-auto">
-              @for (p of bajoMinimo(); track p.id) {
-                <li>
-                  <a
-                    routerLink="/inventario"
-                    class="flex items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-surface-container-low"
-                  >
-                    <span class="min-w-0">
-                      <span class="block truncate text-sm font-medium text-on-surface">{{ p.nombre }}</span>
-                      <span class="block text-xs text-on-surface-variant">
-                        mínimo {{ cantidad(p.stock_minimo) }}
+                      <span [class]="claseVencimiento(m.dias_restantes)">
+                        {{ textoVencimiento(m.dias_restantes) }}
                       </span>
-                    </span>
-                    <span class="badge-danger">quedan {{ cantidad(p.stock) }}</span>
-                  </a>
-                </li>
+                    </a>
+                  </li>
+                }
+              </ul>
+              @if (porVencerRestantes() > 0) {
+                <a routerLink="/membresias"
+                   class="block border-t border-outline-variant px-4 py-2.5 text-center text-xs
+                          font-medium text-primary transition-colors hover:bg-surface-container-low">
+                  Ver {{ porVencerRestantes() }} más
+                </a>
               }
-            </ul>
-          }
-        </div>
-      }
+            }
+          </section>
+        }
 
-      <!-- ===== Últimos ingresos ===== -->
+        <!-- ===== Quién debe ===== -->
+        @if (puedeVerReportes() && cartera()) {
+          <section class="card-base overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-on-surface-variant"
+                      aria-hidden="true">account_balance_wallet</span>
+                <h2 class="text-sm font-semibold text-on-surface">Quién debe</h2>
+              </div>
+              @if (deudores().length > 0) {
+                <a routerLink="/reportes"
+                   class="shrink-0 text-xs font-medium text-primary hover:underline">Ver todos</a>
+              }
+            </div>
+
+            @if (deudores().length === 0) {
+              <div class="px-4 pb-8 pt-2 flex flex-col items-center gap-2 text-center">
+                <span class="flex items-center justify-center size-12 rounded-full
+                             bg-success-bg text-success-text" aria-hidden="true">
+                  <span class="material-symbols-outlined">check_circle</span>
+                </span>
+                <p class="text-sm text-on-surface">Nadie debe nada.</p>
+                <p class="text-xs text-on-surface-variant">Todas las ventas están cobradas.</p>
+              </div>
+            } @else {
+              <ul class="divide-y divide-outline-variant">
+                @for (d of deudoresVisibles(); track d.cliente_id) {
+                  <li>
+                    <a [routerLink]="['/clientes', d.cliente_id]" [queryParams]="{ tab: 'deuda' }"
+                       class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low">
+                      <span class="flex items-center justify-center size-9 shrink-0 rounded-full
+                                   bg-surface-container-high text-xs font-semibold text-on-surface-variant"
+                            aria-hidden="true">{{ iniciales(d.cliente_nombre) }}</span>
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium text-on-surface">{{ d.cliente_nombre }}</span>
+                        <span class="block text-xs text-on-surface-variant">{{ d.ventas.length }} venta(s)</span>
+                      </span>
+                      <span class="text-right shrink-0">
+                        <span class="block text-sm font-semibold text-warning-text">{{ dinero(d.saldo_total) }}</span>
+                        <span class="block text-xs text-primary">Cobrar</span>
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+              @if (deudoresRestantes() > 0) {
+                <a routerLink="/reportes"
+                   class="block border-t border-outline-variant px-4 py-2.5 text-center text-xs
+                          font-medium text-primary transition-colors hover:bg-surface-container-low">
+                  Ver {{ deudoresRestantes() }} más
+                </a>
+              }
+            }
+          </section>
+        }
+
+        <!-- ===== Reponer inventario ===== -->
+        @if (puedeVerInventario()) {
+          <section class="card-base overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-on-surface-variant"
+                      aria-hidden="true">inventory_2</span>
+                <h2 class="text-sm font-semibold text-on-surface">Reponer inventario</h2>
+              </div>
+              @if (bajoMinimo().length > 0) {
+                <a routerLink="/inventario"
+                   class="shrink-0 text-xs font-medium text-primary hover:underline">Ver todo</a>
+              }
+            </div>
+
+            @if (bajoMinimo().length === 0) {
+              <div class="px-4 pb-8 pt-2 flex flex-col items-center gap-2 text-center">
+                <span class="flex items-center justify-center size-12 rounded-full
+                             bg-success-bg text-success-text" aria-hidden="true">
+                  <span class="material-symbols-outlined">check_circle</span>
+                </span>
+                <p class="text-sm text-on-surface">Nada por reponer.</p>
+                <p class="text-xs text-on-surface-variant">Todo está por encima del mínimo.</p>
+              </div>
+            } @else {
+              <ul class="divide-y divide-outline-variant">
+                @for (p of bajoMinimoVisibles(); track p.id) {
+                  <li>
+                    <a routerLink="/inventario"
+                       class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low">
+                      <span class="flex items-center justify-center size-9 shrink-0 rounded-lg
+                                   bg-surface-container-high text-on-surface-variant" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+                      </span>
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium text-on-surface">{{ p.nombre }}</span>
+                        <span class="block text-xs text-on-surface-variant">
+                          mínimo {{ cantidad(p.stock_minimo) }}
+                        </span>
+                      </span>
+                      <span class="badge-danger">quedan {{ cantidad(p.stock) }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+              @if (bajoMinimoRestantes() > 0) {
+                <a routerLink="/inventario"
+                   class="block border-t border-outline-variant px-4 py-2.5 text-center text-xs
+                          font-medium text-primary transition-colors hover:bg-surface-container-low">
+                  Ver {{ bajoMinimoRestantes() }} más
+                </a>
+              }
+            }
+          </section>
+        }
+      </div>
+
+      <!-- ===== Ingresos de hoy ===== -->
       @if (puedeVerReportes()) {
-        <div class="card-base overflow-hidden">
-          <div class="bg-surface-container-highest px-4 py-3">
-            <p class="text-sm font-semibold text-on-surface">Ingresos de hoy</p>
-            <p class="text-xs text-on-surface-variant">Quién ha entrado, más reciente primero.</p>
+        <section class="card-base overflow-hidden">
+          <div class="flex items-center justify-between gap-3 px-4 py-3.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant"
+                    aria-hidden="true">login</span>
+              <h2 class="text-sm font-semibold text-on-surface">Ingresos de hoy</h2>
+            </div>
+            <span class="badge-neutral shrink-0">{{ ingresosHoy().length }} en total</span>
           </div>
 
           @if (ingresosHoy().length === 0) {
-            <p class="px-4 py-8 text-center text-sm text-on-surface-variant">
-              Todavía no ha entrado nadie hoy.
-            </p>
+            <div class="px-4 pb-8 pt-2 flex flex-col items-center gap-2 text-center">
+              <span class="flex items-center justify-center size-12 rounded-full
+                           bg-surface-container-high text-on-surface-variant" aria-hidden="true">
+                <span class="material-symbols-outlined">schedule</span>
+              </span>
+              <p class="text-sm text-on-surface">Todavía no ha entrado nadie.</p>
+              <p class="text-xs text-on-surface-variant">Los ingresos aparecen aquí al momento.</p>
+            </div>
           } @else {
-            <ul class="divide-y divide-outline-variant max-h-80 overflow-y-auto">
-              @for (a of ingresosHoy(); track a.id) {
-                <li class="flex items-center justify-between gap-2 px-4 py-3">
-                  <span class="min-w-0">
-                    <span class="block truncate text-sm text-on-surface">
+            <ul class="divide-y divide-outline-variant">
+              @for (a of ingresosVisibles(); track a.id) {
+                <li class="flex items-center gap-3 px-4 py-3">
+                  <span class="flex items-center justify-center size-9 shrink-0 rounded-full
+                               bg-primary-container/20 text-xs font-semibold text-primary"
+                        aria-hidden="true">{{ iniciales(a.cliente_nombre ?? 'Sesión anónima') }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-medium text-on-surface">
                       {{ a.cliente_nombre ?? 'Sesión anónima' }}
                     </span>
                     @if (!a.con_membresia_vigente && a.motivo_autorizacion) {
                       <span class="block truncate text-xs text-warning-text">{{ a.motivo_autorizacion }}</span>
                     }
                   </span>
-                  <span class="shrink-0 text-xs text-on-surface-variant">{{ hora(a.fecha_hora) }}</span>
+                  <span class="shrink-0 inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                    {{ hora(a.fecha_hora) }}
+                  </span>
                 </li>
               }
             </ul>
+            @if (ingresosRestantes() > 0) {
+              <a routerLink="/asistencia"
+                 class="block border-t border-outline-variant px-4 py-2.5 text-center text-xs
+                        font-medium text-primary transition-colors hover:bg-surface-container-low">
+                Ver {{ ingresosRestantes() }} anteriores
+              </a>
+            }
           }
-        </div>
+        </section>
       }
     </div>
   }
