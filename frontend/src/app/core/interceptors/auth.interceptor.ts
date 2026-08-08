@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError } from 'rxjs';
 
 import { AuthService } from '../services/auth.service';
+import { BASE_AGENTE } from '../services/lector-local.service';
 import { PREFIJO_API_PLATAFORMA, PlataformaService } from '../services/plataforma.service';
 
 /** Rutas públicas de autenticación: nunca llevan `Authorization` y un 401 ahí
@@ -30,6 +31,14 @@ function esPeticionDePlataforma(url: string): boolean {
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  // El agente del lector corre en ESTE equipo y no es el backend: no debe
+  // recibir el token del gimnasio (no lo necesita y sería regalárselo a un
+  // programa de escritorio), y un fallo suyo no puede acabar refrescando la
+  // sesión ni echando al operario a la pantalla de acceso.
+  if (req.url.startsWith(BASE_AGENTE)) {
+    return next(req);
+  }
+
   const authService = inject(AuthService);
   const plataformaService = inject(PlataformaService);
   const router = inject(Router);

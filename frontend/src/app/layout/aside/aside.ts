@@ -71,6 +71,9 @@ const GRUPOS: GrupoNav[] = [
     items: [
       { id: 'usuarios', ruta: '/usuarios', etiqueta: 'Usuarios', permiso: 'config.usuarios' },
       { id: 'sedes', ruta: '/sedes', etiqueta: 'Sedes', permiso: 'config.sedes' },
+      // Mismo permiso que sedes: registrar un lector es decidir qué equipo
+      // controla una puerta, que es configuración de la instalación.
+      { id: 'lectores', ruta: '/lectores', etiqueta: 'Lectores de huella', permiso: 'config.sedes' },
     ],
   },
 ];

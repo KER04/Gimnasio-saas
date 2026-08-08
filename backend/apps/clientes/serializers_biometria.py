@@ -91,6 +91,17 @@ class EnrolarHuellaSerializer(serializers.Serializer):
         return datos
 
 
+class AutorizacionBiometricaSerializer(serializers.Serializer):
+    """Otorgar o retirar la autorización biométrica de un cliente.
+
+    Un solo booleano a propósito: no hay medias tintas legales entre
+    "autoriza" y "no autoriza", y la fecha la pone el servidor -- dejarla en
+    manos del cliente HTTP permitiría antedatar un consentimiento.
+    """
+
+    otorgada = serializers.BooleanField()
+
+
 class DispositivoSerializer(serializers.ModelSerializer):
     """Un lector instalado en una sede.
 

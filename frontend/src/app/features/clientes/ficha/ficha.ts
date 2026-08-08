@@ -4,6 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { ClienteHuellas } from '../huellas/huellas';
 import { AuthService } from '../../../core/services/auth.service';
 import { ClientesService } from '../../../core/services/clientes.service';
 import { MembresiasService } from '../../../core/services/membresias.service';
@@ -48,7 +49,7 @@ function hoyISO(): string {
  */
 @Component({
   selector: 'app-clientes-ficha',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, ClienteHuellas],
   templateUrl: './ficha.html',
 })
 export class ClientesFicha {

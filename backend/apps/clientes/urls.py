@@ -17,6 +17,7 @@ from rest_framework.routers import DefaultRouter
 from .views import ClienteViewSet
 from .views_biometria import (
     AsistenciaPorHuellaView,
+    AutorizacionBiometricaView,
     DispositivoBiometricoViewSet,
     HuellasClienteViewSet,
     IntentoFallidoView,
@@ -37,6 +38,10 @@ _huella = HuellasClienteViewSet.as_view({'delete': 'destroy'})
 urlpatterns = [
     path('clientes/<int:cliente_id>/huellas/', _huellas, name='cliente-huellas'),
     path('clientes/<int:cliente_id>/huellas/<int:pk>/', _huella, name='cliente-huella'),
+    path(
+        'clientes/<int:cliente_id>/autorizacion-biometrica/',
+        AutorizacionBiometricaView.as_view(), name='cliente-autorizacion-biometrica',
+    ),
 
     # --- Agente del mostrador ---
     path('biometria/sincronizar/', SincronizarPlantillasView.as_view(), name='biometria-sincronizar'),

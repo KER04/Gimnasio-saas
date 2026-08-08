@@ -142,6 +142,10 @@ export const routes: Routes = [
         path: 'sedes',
         loadComponent: () => import('./features/sedes/sedes').then((m) => m.SedesGestion),
       },
+      {
+        path: 'lectores',
+        loadComponent: () => import('./features/lectores/lectores').then((m) => m.Lectores),
+      },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
     ],
   },

@@ -32,14 +32,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.asistencia.models import Asistencia, IntentoBiometricoFallido
+from apps.auditoria.models import Auditoria
+from apps.auditoria.services import registrar_auditoria
+from apps.core.fechas import hoy_de_la_peticion
 from apps.core.permissions import TienePermiso
 from apps.core.sedes import acotar_por_sede
 
 from .auth_dispositivo import AutenticacionDispositivo, EsDispositivo, nuevo_token
 from .biometria import cifrar_plantilla, descifrar_plantilla, hay_clave_configurada
-from .models import Cliente, DispositivoBiometrico, HuellaCliente
+from .models import AutorizacionDatos, Cliente, DispositivoBiometrico, HuellaCliente
 from .serializers_biometria import (
     AsistenciaPorHuellaSerializer,
+    AutorizacionBiometricaSerializer,
     DispositivoSerializer,
     EnrolarHuellaSerializer,
     HuellaSerializer,
@@ -126,6 +130,85 @@ class HuellasClienteViewSet(
         huella = self.get_object()
         huella.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AutorizacionBiometricaView(APIView):
+    """``POST /api/clientes/{id}/autorizacion-biometrica/`` (``clientes.biometria``).
+
+    ## Por qué hacía falta
+
+    La autorización biométrica solo se podía registrar AL CREAR el cliente
+    (``ClienteSerializer.create``). Eso dejaba a todos los socios ya
+    existentes —es decir, a todos los del gimnasio el día que se instala un
+    lector— sin forma de autorizar nada y, por tanto, sin forma de enrolarse
+    jamás. Y la ley no funciona así en el otro sentido tampoco: una
+    autorización se puede RETIRAR cuando el titular quiera, y hasta ahora no
+    había manera de retirarla.
+
+    ## Retirarla borra las huellas
+
+    No las marca: las borra. Retirar el consentimiento sobre un dato sensible
+    obliga a dejar de tratarlo, y conservar la plantilla "por si acaso" sería
+    exactamente lo que el titular acaba de prohibir. Se responde cuántas se
+    eliminaron para que quien atiende al socio pueda decírselo.
+
+    Queda en la auditoría en los dos sentidos: es una de esas cosas que
+    alguien puede tener que demostrar años después.
+    """
+
+    permission_classes = [TienePermiso]
+    permiso_requerido = 'clientes.biometria'
+
+    def post(self, request, cliente_id):
+        cliente = Cliente.objects.filter(pk=cliente_id, eliminado_en__isnull=True).first()
+        if cliente is None:
+            return Response({'detail': 'Cliente no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        entrada = AutorizacionBiometricaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        otorgada = entrada.validated_data['otorgada']
+
+        with transaction.atomic():
+            anterior = cliente.autorizaciones.filter(
+                tipo=AutorizacionDatos.TipoAutorizacion.BIOMETRIA,
+            ).first()
+            estado_anterior = bool(anterior and anterior.otorgada and anterior.revocada_en is None)
+
+            AutorizacionDatos.objects.update_or_create(
+                cliente=cliente,
+                tipo=AutorizacionDatos.TipoAutorizacion.BIOMETRIA,
+                defaults={
+                    'tenant_id': request.tenant_id,
+                    'otorgada': otorgada,
+                    'fecha': hoy_de_la_peticion(request),
+                    # Otorgarla de nuevo limpia la revocación anterior: es una
+                    # autorización nueva, no la resurrección de la vieja.
+                    'revocada_en': None if otorgada else timezone.now(),
+                },
+            )
+
+            huellas_eliminadas = 0
+            if not otorgada:
+                huellas_eliminadas, _ = HuellaCliente.objects.filter(cliente=cliente).delete()
+
+            registrar_auditoria(
+                tenant_id=request.tenant_id,
+                usuario_id=request.user.id,
+                sede_id=None,
+                entidad='autorizaciones_datos',
+                entidad_id=cliente.id,
+                accion=Auditoria.AccionAuditoria.AUTORIZAR,
+                valor_anterior={'autorizacion_biometria': estado_anterior},
+                valor_nuevo={
+                    'autorizacion_biometria': otorgada,
+                    'huellas_eliminadas': huellas_eliminadas,
+                },
+            )
+
+        return Response({
+            'otorgada': otorgada,
+            'huellas_eliminadas': huellas_eliminadas,
+        })
 
 
 class DispositivoBiometricoViewSet(viewsets.ModelViewSet):

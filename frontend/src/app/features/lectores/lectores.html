@@ -1,0 +1,216 @@
+<div class="flex flex-col gap-5">
+  <div class="rounded-xl bg-primary px-5 py-5 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-headline-lg-mobile sm:text-headline-lg text-on-primary">Lectores de huella</h1>
+      <p class="mt-1 text-body-md text-primary-fixed max-w-prose">
+        Cada computador del mostrador con un lector conectado se registra aquí y recibe su
+        propia clave.
+      </p>
+    </div>
+    <button type="button" class="btn-inverted" (click)="abrirAlta()">
+      <span class="material-symbols-outlined" aria-hidden="true">fingerprint</span>
+      Registrar lector
+    </button>
+  </div>
+
+  @if (error(); as texto) {
+    <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2" role="alert">{{ texto }}</p>
+  }
+
+  @if (aviso(); as texto) {
+    <div class="rounded-[10px] bg-warning-bg text-warning-text text-sm px-3 py-2.5 flex items-start gap-2">
+      <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">warning</span>
+      <p class="flex-1">{{ texto }}</p>
+      <button type="button" class="btn-icon shrink-0" aria-label="Descartar" (click)="descartarAviso()">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+  }
+
+  <!-- El token. Panel que hay que cerrar a mano: es la única vez que existe
+       fuera de su hash, y navegar sin querer lo perdería para siempre. -->
+  @if (tokenEntregado(); as entregado) {
+    <div class="card-base p-5 flex flex-col gap-3 border-2 border-primary">
+      <div class="flex items-start justify-between gap-2">
+        <h2 class="text-headline-md text-on-surface">Clave de "{{ entregado.lector }}"</h2>
+        <button type="button" class="btn-icon" aria-label="Cerrar" (click)="cerrarToken()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <p class="text-sm text-on-surface-variant max-w-prose">
+        Cópiala ahora y pégala en el programa del lector de ese computador.
+        <strong>No se puede volver a consultar</strong>: si la pierdes habrá que generar otra.
+      </p>
+
+      <code class="block rounded-[10px] bg-surface-container-low px-3 py-2.5 text-sm break-all
+                   text-on-surface select-all">{{ entregado.token }}</code>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn-primary" (click)="copiarToken()">
+          {{ tokenCopiado() ? 'Copiada' : 'Copiar clave' }}
+        </button>
+        <button type="button" class="btn-secondary" (click)="cerrarToken()">Ya la guardé</button>
+      </div>
+    </div>
+  }
+
+  @if (panelAbierto()) {
+    <form class="card-base p-4 sm:p-5 flex flex-col gap-4" [formGroup]="formulario" (ngSubmit)="guardar()">
+      <div class="flex items-start justify-between gap-2">
+        <h2 class="text-headline-md text-on-surface">
+          {{ editando() ? 'Editar lector' : 'Registrar lector' }}
+        </h2>
+        <button type="button" class="btn-icon" aria-label="Cerrar" (click)="cerrarPanel()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div>
+          <label for="nombre" class="block text-sm font-medium text-on-surface mb-1">Nombre *</label>
+          <input id="nombre" type="text" class="field-input" placeholder="Entrada principal"
+                 formControlName="nombre" />
+          <p class="mt-1 text-xs text-on-surface-variant">Cómo lo llamas tú.</p>
+          @if (formulario.controls.nombre.invalid && formulario.controls.nombre.touched) {
+            <p class="mt-1 text-xs text-danger-text">Ponle un nombre.</p>
+          }
+          @for (e of erroresDe('nombre'); track e) {
+            <p class="mt-1 text-xs text-danger-text">{{ e }}</p>
+          }
+        </div>
+
+        <div>
+          <label for="identificador" class="block text-sm font-medium text-on-surface mb-1">
+            Identificador *
+          </label>
+          <input id="identificador" type="text" class="field-input" placeholder="PC-MOSTRADOR-1"
+                 formControlName="identificador" />
+          <p class="mt-1 text-xs text-on-surface-variant">
+            El nombre del computador. Sirve para distinguirlo de otro en la misma sede.
+          </p>
+          @if (formulario.controls.identificador.invalid && formulario.controls.identificador.touched) {
+            <p class="mt-1 text-xs text-danger-text">Escribe un identificador.</p>
+          }
+          @for (e of erroresDe('identificador'); track e) {
+            <p class="mt-1 text-xs text-danger-text">{{ e }}</p>
+          }
+        </div>
+
+        <div>
+          <label for="sede" class="block text-sm font-medium text-on-surface mb-1">Sede *</label>
+          <select id="sede" class="field-input" formControlName="sede">
+            <option [value]="0" disabled>Elige una sede</option>
+            @for (sede of sedes(); track sede.id) {
+              <option [value]="sede.id">{{ sede.nombre }}</option>
+            }
+          </select>
+          <p class="mt-1 text-xs text-on-surface-variant">Dónde está la puerta que controla.</p>
+          @for (e of erroresDe('sede'); track e) {
+            <p class="mt-1 text-xs text-danger-text">{{ e }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn-primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : editando() ? 'Guardar cambios' : 'Registrar y dar clave' }}
+        </button>
+        <button type="button" class="btn-secondary" (click)="cerrarPanel()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (confirmandoRegeneracion(); as lector) {
+    <div class="card-base p-5 flex flex-col gap-3">
+      <h2 class="text-headline-md text-on-surface">Generar clave nueva para "{{ lector.nombre }}"</h2>
+      <p class="text-sm text-on-surface-variant max-w-prose">
+        La clave actual dejará de servir <strong>en el acto</strong>. Ese computador no podrá leer
+        huellas hasta que le pongas la nueva, así que hazlo con alguien delante del equipo.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn-primary" [disabled]="ocupadoId() !== null"
+                (click)="confirmarRegeneracion()">
+          {{ ocupadoId() !== null ? 'Generando…' : 'Generar clave nueva' }}
+        </button>
+        <button type="button" class="btn-secondary" (click)="cancelarRegeneracion()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  <div class="flex items-center justify-between gap-3">
+    <app-filtro-estado [(valor)]="filtro" etiquetaInactivos="Fuera de servicio" />
+  </div>
+
+  @if (cargando()) {
+    <p class="text-sm text-on-surface-variant">Cargando…</p>
+  } @else if (lectoresVisibles().length === 0) {
+    <div class="card-base p-6 text-center flex flex-col gap-2">
+      <p class="text-sm text-on-surface">
+        @if (lectores().length === 0) {
+          Todavía no hay ningún lector registrado.
+        } @else {
+          No hay lectores que coincidan con este filtro.
+        }
+      </p>
+      @if (lectores().length === 0) {
+        <p class="text-sm text-on-surface-variant max-w-prose mx-auto">
+          Regístralo desde el mismo computador donde vas a conectar el aparato: así puedes pegar
+          la clave sin tener que llevarla de un lado a otro.
+        </p>
+      }
+    </div>
+  } @else {
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (lector of lectoresVisibles(); track lector.id) {
+        <div class="card-base p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-sm font-medium text-on-surface">{{ lector.nombre }}</p>
+              <p class="text-xs text-on-surface-variant">{{ lector.sede_nombre }}</p>
+            </div>
+            @if (lector.activo) {
+              <span class="badge-success">En servicio</span>
+            } @else {
+              <span class="badge-neutral">Fuera de servicio</span>
+            }
+          </div>
+
+          <dl class="text-xs text-on-surface-variant flex flex-col gap-1">
+            <div class="flex justify-between gap-2">
+              <dt>Equipo</dt>
+              <dd class="text-on-surface text-right break-all">{{ lector.identificador }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt>Modelo</dt>
+              <dd class="text-on-surface text-right">{{ lector.modelo }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt>Última conexión</dt>
+              <dd class="text-on-surface text-right">{{ sincronizacion(lector) }}</dd>
+            </div>
+          </dl>
+
+          <div class="flex flex-wrap gap-2 mt-auto pt-1">
+            <button type="button" class="btn-secondary" (click)="abrirEdicion(lector)">Editar</button>
+            @if (lector.activo) {
+              <button type="button" class="btn-secondary" [disabled]="ocupadoId() !== null"
+                      (click)="pedirRegeneracion(lector)">
+                Clave nueva
+              </button>
+              <button type="button" class="btn-danger" [disabled]="ocupadoId() !== null"
+                      (click)="desactivar(lector)">
+                Dar de baja
+              </button>
+            } @else {
+              <button type="button" class="btn-primary" [disabled]="ocupadoId() !== null"
+                      (click)="reactivar(lector)">
+                Volver a poner en servicio
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

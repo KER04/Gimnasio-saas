@@ -292,6 +292,117 @@ class EnrolamientoTestCase(TestCase):
 
 
 @override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA, BIOMETRIA_KEY=_CLAVE_PRUEBA)
+class AutorizacionBiometricaTestCase(TestCase):
+    """``/api/clientes/{id}/autorizacion-biometrica/``."""
+
+    databases = {'default', 'ddl'}
+
+    def setUp(self):
+        self.datos = _sembrar('bioaut', 'AUT')
+        self.cabeceras = _cabeceras(self.datos['usuario'], 'bioaut')
+        self.url = f'/api/clientes/{self.datos["cliente"].id}/autorizacion-biometrica/'
+
+    def _autorizacion(self):
+        with tenant_context(self.datos['tenant'].id):
+            return self.datos['cliente'].autorizaciones.get(
+                tipo=AutorizacionDatos.TipoAutorizacion.BIOMETRIA,
+            )
+
+    def test_otorgarla_a_un_cliente_que_no_la_tenia(self):
+        """El caso del día en que se instala el lector: todos los socios ya
+        existentes se crearon sin ella."""
+        with tenant_context(self.datos['tenant'].id):
+            self.datos['cliente'].autorizaciones.all().delete()
+
+        respuesta = self.client.post(
+            self.url, {'otorgada': True}, content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertTrue(self._autorizacion().otorgada)
+
+        # Y ahora sí se le puede enrolar.
+        enrolamiento = self.client.post(
+            f'/api/clientes/{self.datos["cliente"].id}/huellas/',
+            {
+                'dedo': HuellaCliente.DedoHuella.INDICE_DERECHO,
+                'plantilla': _b64(PLANTILLA), 'calidad': 85,
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(enrolamiento.status_code, 201, enrolamiento.content)
+
+    def test_retirarla_borra_las_huellas(self):
+        """Retirar el consentimiento obliga a dejar de tratar el dato:
+        conservar la plantilla "por si acaso" sería justo lo que el socio
+        acaba de prohibir."""
+        _enrolar(self.datos)
+        respuesta = self.client.post(
+            self.url, {'otorgada': False}, content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['huellas_eliminadas'], 1)
+
+        with tenant_context(self.datos['tenant'].id):
+            self.assertFalse(HuellaCliente.objects.filter(cliente=self.datos['cliente']).exists())
+        self.assertIsNotNone(self._autorizacion().revocada_en)
+
+    def test_tras_retirarla_ya_no_se_puede_enrolar(self):
+        self.client.post(
+            self.url, {'otorgada': False}, content_type='application/json', **self.cabeceras,
+        )
+        respuesta = self.client.post(
+            f'/api/clientes/{self.datos["cliente"].id}/huellas/',
+            {
+                'dedo': HuellaCliente.DedoHuella.INDICE_DERECHO,
+                'plantilla': _b64(PLANTILLA), 'calidad': 85,
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+
+    def test_volver_a_otorgarla_limpia_la_revocacion(self):
+        """Es una autorización NUEVA, no la resurrección de la vieja: si
+        quedara `revocada_en`, el socio que se arrepiente no podría
+        enrolarse."""
+        self.client.post(
+            self.url, {'otorgada': False}, content_type='application/json', **self.cabeceras,
+        )
+        self.client.post(
+            self.url, {'otorgada': True}, content_type='application/json', **self.cabeceras,
+        )
+        autorizacion = self._autorizacion()
+        self.assertTrue(autorizacion.otorgada)
+        self.assertIsNone(autorizacion.revocada_en)
+
+    def test_queda_en_la_auditoria(self):
+        """Alguien puede tener que demostrar años después que el socio
+        autorizó, o que pidió que se le borrara."""
+        from apps.auditoria.models import Auditoria
+
+        _enrolar(self.datos)
+        self.client.post(
+            self.url, {'otorgada': False}, content_type='application/json', **self.cabeceras,
+        )
+        with tenant_context(self.datos['tenant'].id):
+            fila = Auditoria.objects.filter(
+                entidad='autorizaciones_datos', entidad_id=self.datos['cliente'].id,
+            ).order_by('-fecha_hora').first()
+        self.assertIsNotNone(fila)
+        self.assertEqual(fila.accion, Auditoria.AccionAuditoria.AUTORIZAR)
+        self.assertIs(fila.valor_nuevo['autorizacion_biometria'], False)
+        self.assertEqual(fila.valor_nuevo['huellas_eliminadas'], 1)
+
+    def test_sin_el_permiso_no_se_toca(self):
+        otro = _sembrar('bioaut2', 'AUT2', permisos=('clientes.ver',))
+        respuesta = self.client.post(
+            f'/api/clientes/{otro["cliente"].id}/autorizacion-biometrica/',
+            {'otorgada': False}, content_type='application/json',
+            **_cabeceras(otro['usuario'], 'bioaut2'),
+        )
+        self.assertEqual(respuesta.status_code, 403, respuesta.content)
+
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA, BIOMETRIA_KEY=_CLAVE_PRUEBA)
 class LectoresTestCase(TestCase):
     """``/api/dispositivos-biometricos/``."""
 

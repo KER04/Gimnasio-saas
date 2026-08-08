@@ -1,0 +1,181 @@
+@if (puedeGestionar()) {
+<section class="flex flex-col gap-2">
+  <h2 class="text-label-sm uppercase tracking-wider text-on-surface-variant px-1">Huella</h2>
+
+  <div class="card-base p-5 sm:p-6 flex flex-col gap-5">
+
+    @if (error(); as texto) {
+      <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2" role="alert">{{ texto }}</p>
+    }
+    @if (aviso(); as texto) {
+      <p class="rounded-[10px] bg-success-bg text-success-text text-sm px-3 py-2" role="status">{{ texto }}</p>
+    }
+
+    <!-- 1. La autorización. Va primero porque sin ella no hay nada que hacer
+         debajo: la huella es un dato sensible y la ley exige permiso expreso. -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="text-xs uppercase tracking-wide text-on-surface-variant">Autorización biométrica</p>
+        <p class="text-sm text-on-surface mt-0.5">
+          @switch (autorizada()) {
+            @case (true) { Otorgada por el cliente }
+            @case (false) { El cliente no autoriza el uso de su huella }
+            @default { Sin registrar }
+          }
+        </p>
+        @if (autorizada() !== true) {
+          <p class="text-xs text-on-surface-variant mt-1 max-w-prose">
+            Puede seguir entrando por cédula con normalidad. La huella es opcional.
+          </p>
+        }
+      </div>
+
+      @if (autorizada() === true) {
+        <button type="button" class="btn-secondary" [disabled]="cambiandoAutorizacion()"
+                (click)="pedirRetirada()">
+          Retirar autorización
+        </button>
+      } @else {
+        <button type="button" class="btn-primary" [disabled]="cambiandoAutorizacion()"
+                (click)="otorgarAutorizacion()">
+          {{ cambiandoAutorizacion() ? 'Registrando…' : 'Registrar autorización' }}
+        </button>
+      }
+    </div>
+
+    @if (confirmandoRetirada()) {
+      <div class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-4 py-3 flex flex-col gap-3">
+        <p>
+          Al retirar la autorización se <strong>eliminan</strong> las huellas guardadas de este
+          cliente. No se pueden recuperar: habría que volver a tomarlas.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-danger" [disabled]="cambiandoAutorizacion()"
+                  (click)="confirmarRetirada()">
+            {{ cambiandoAutorizacion() ? 'Retirando…' : 'Retirar y eliminar' }}
+          </button>
+          <button type="button" class="btn-secondary" (click)="cancelarRetirada()">Cancelar</button>
+        </div>
+      </div>
+    }
+
+    @if (autorizada() === true) {
+      <hr class="border-outline-variant" />
+
+      <!-- 2. El lector de ESTE equipo. La captura la hace el programa del
+           mostrador: un navegador no puede leer un lector USB. -->
+      <div>
+        <p class="text-xs uppercase tracking-wide text-on-surface-variant">Lector de este equipo</p>
+
+        @if (comprobandoLector()) {
+          <p class="text-sm text-on-surface-variant mt-0.5">Buscando el lector…</p>
+        } @else if (estadoLector(); as estado) {
+          @if (estado.lector_conectado) {
+            <p class="text-sm text-on-surface mt-0.5 flex items-center gap-2">
+              <span class="badge-success">Conectado</span>
+              <span class="text-on-surface-variant">{{ estado.modelo }}</span>
+            </p>
+          } @else {
+            <p class="text-sm text-on-surface mt-0.5 flex flex-wrap items-center gap-2">
+              <span class="badge-warning">Sin aparato</span>
+              <span class="text-on-surface-variant">
+                El programa está abierto pero no encuentra el lector. Revisa el cable USB.
+              </span>
+              <button type="button" class="btn-secondary" (click)="reintentarLector()">
+                Volver a comprobar
+              </button>
+            </p>
+          }
+        } @else {
+          <div class="text-sm text-on-surface-variant mt-0.5 flex flex-col gap-2 items-start">
+            <p class="max-w-prose">
+              En este equipo no hay lector de huella. Puedes ver y eliminar las que ya estén
+              tomadas, pero para tomar una nueva usa el computador del mostrador donde está
+              instalado el lector.
+            </p>
+            <button type="button" class="btn-secondary" (click)="reintentarLector()">
+              Volver a comprobar
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- 3. Qué dedo y capturar. -->
+      @if (estadoLector()?.lector_conectado) {
+        <div class="flex flex-col gap-3">
+          <p class="text-xs uppercase tracking-wide text-on-surface-variant">Dedo que se va a tomar</p>
+          <div class="flex flex-wrap gap-2">
+            @for (dedo of dedos; track dedo.valor) {
+              <button type="button"
+                      class="rounded-full px-3 py-1.5 text-sm border transition-colors"
+                      [class.bg-primary]="dedoElegido() === dedo.valor"
+                      [class.text-on-primary]="dedoElegido() === dedo.valor"
+                      [class.border-primary]="dedoElegido() === dedo.valor"
+                      [class.border-outline-variant]="dedoElegido() !== dedo.valor"
+                      [class.text-on-surface]="dedoElegido() !== dedo.valor"
+                      (click)="elegirDedo(dedo.valor)">
+                {{ dedo.etiqueta }}
+                @if (dedosTomados().has(dedo.valor)) {
+                  <span class="ml-1 text-xs opacity-80" title="Ya tomado">✓</span>
+                }
+              </button>
+            }
+          </div>
+
+          @if (dedosTomados().has(dedoElegido())) {
+            <p class="text-xs text-on-surface-variant">
+              Ese dedo ya está tomado. Si lo vuelves a capturar, sustituirá al anterior — que es
+              justo lo que hay que hacer cuando el lector no lo reconoce bien.
+            </p>
+          }
+
+          <div>
+            <button type="button" class="btn-primary" [disabled]="!puedeCapturar()"
+                    (click)="capturarYGuardar()">
+              @if (capturando()) { Pon el dedo en el lector… }
+              @else if (guardando()) { Guardando… }
+              @else { Tomar huella }
+            </button>
+          </div>
+        </div>
+      }
+
+      <hr class="border-outline-variant" />
+
+      <!-- Lo ya enrolado. -->
+      <div class="flex flex-col gap-2">
+        <p class="text-xs uppercase tracking-wide text-on-surface-variant">Huellas guardadas</p>
+
+        @if (cargando()) {
+          <p class="text-sm text-on-surface-variant">Cargando…</p>
+        } @else if (huellas().length === 0) {
+          <p class="text-sm text-on-surface-variant">
+            Todavía no hay ninguna. Con una basta para entrar; una segunda evita quedarse fuera
+            por una tirita o un dedo mojado.
+          </p>
+        } @else {
+          <ul class="flex flex-col gap-2">
+            @for (huella of huellas(); track huella.id) {
+              <li class="flex flex-wrap items-center justify-between gap-3 rounded-[10px]
+                         border border-outline-variant px-3 py-2">
+                <div>
+                  <p class="text-sm text-on-surface">{{ huella.dedo_nombre }}</p>
+                  <p class="text-xs text-on-surface-variant">
+                    Calidad {{ calidadTexto(huella.calidad) }} · tomada el
+                    {{ fechaCorta(huella.fecha_captura) }}
+                  </p>
+                </div>
+                <button type="button" class="btn-secondary"
+                        [disabled]="eliminandoId() === huella.id"
+                        (click)="eliminar(huella)">
+                  {{ eliminandoId() === huella.id ? 'Eliminando…' : 'Eliminar' }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </div>
+</section>
+}

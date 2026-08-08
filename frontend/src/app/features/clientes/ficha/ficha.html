@@ -112,6 +112,11 @@
     </div>
   </section>
 
+  <!-- Huella. Va aquí, justo debajo de los datos personales y sus
+       autorizaciones, porque enrolar es algo que se hace con el socio
+       delante del mostrador y su ficha abierta, no en otra pantalla. -->
+  <app-cliente-huellas [clienteId]="c.id" [autorizacionInicial]="c.autorizacion_biometria" />
+
   <!-- Membresías -->
   <section class="flex flex-col gap-2">
     <h2 class="text-label-sm uppercase tracking-wider text-on-surface-variant px-1">Membresías</h2>
