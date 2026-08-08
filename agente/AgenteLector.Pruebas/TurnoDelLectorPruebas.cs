@@ -144,6 +144,21 @@ public sealed class TurnoDelLectorPruebas
         Assert.Equal(0, progreso.Paso);
     }
 
+    [Fact]
+    public async Task El_modo_automatico_completa_un_enrolamiento_entero()
+    {
+        // Es lo que hace utilizable `--simulado`: sin un dedo que se apoya y
+        // se levanta solo, /capturar se queda esperando hasta agotar el
+        // tiempo y no hay forma de recorrer el enrolamiento desde el
+        // navegador sin el aparato.
+        var lector = new LectorSimulado { Automatico = true };
+
+        var enrolamiento = await Turno(lector).EnrolarAsync(null, Corte());
+
+        Assert.NotEmpty(enrolamiento.Plantilla);
+        Assert.True(enrolamiento.Calidad >= 40);
+    }
+
     /// <summary>Tope para que una prueba no se quede colgada esperando un dedo.</summary>
     private static CancellationToken Corte() =>
         new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token;

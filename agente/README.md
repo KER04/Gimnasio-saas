@@ -176,10 +176,90 @@ revoca dando de baja el lector, sin tocar a ninguna persona.
 
 ---
 
+## Probarlo SIN el lector
+
+Sirve para comprobar que el servidor, la clave del lector y la pantalla están
+bien antes de meter el hardware en la ecuación. Si algo falla aquí, no es
+culpa del SDK.
+
+**1. Arranca el backend** (en su entorno virtual):
+
+```bash
+python manage.py runserver 0.0.0.0:8000
+```
+
+Necesita `BIOMETRIA_KEY` en su `.env`, o los endpoints de biometría responden
+503 diciéndolo. Generarla:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+**2. Registra un lector** en el navegador (Configuración › Lectores de huella)
+y copia la clave.
+
+**3. Escribe `config.json`** apuntando a tu servidor local:
+
+```json
+{
+  "Agente": {
+    "UrlServidor": "http://localhost:8000",
+    "TokenLector": "la-clave-que-copiaste",
+    "OrigenesPermitidos": ["http://localhost:4200"],
+    "VigilarPuerta": false
+  }
+}
+```
+
+`VigilarPuerta: false` mientras pruebas el enrolamiento: si no, el lector
+falso "ve" un dedo cada dos décimas y llenas la asistencia de entradas.
+
+**4. Arranca el agente con el lector falso:**
+
+```bash
+dotnet run --project AgenteLector -- --simulado
+```
+
+En la consola tiene que salir algo así:
+
+```
+Agente del lector escuchando en http://127.0.0.1:9501. Servidor: http://localhost:8000
+Sincronizado con Sede Principal: 0 huellas.
+```
+
+Si en vez de eso sale que el servidor no acepta la clave, la clave está mal
+copiada: genera otra desde la pantalla de lectores.
+
+**5. Comprueba el estado:**
+
+```bash
+curl http://127.0.0.1:9501/estado
+```
+
+**6. Abre la ficha de un cliente** en el navegador, registra su autorización
+biométrica y pulsa *Tomar huella*. El lector falso pone y levanta un dedo
+solo, así que la barra de las tres muestras se completa y la huella queda
+guardada. Es exactamente el mismo camino que con el aparato de verdad: lo
+único distinto es de dónde salen los bytes.
+
+## Probarlo CON el lector
+
+Lo mismo, pero:
+
+- instala el ZKFinger SDK y conecta el aparato;
+- arranca **sin** `--simulado`;
+- `GET /estado` tiene que decir `"lector_conectado": true` y el modelo real.
+
+Si dice `false`, el aparato no está enchufado o falta el SDK. Si el programa
+ni arranca y habla de `libzkfp.dll`, es el SDK. Si habla de arquitecturas, es
+el `-r win-x86` / `-r win-x64` del paso de compilación.
+
+---
+
 ## Desarrollo
 
 ```bash
-dotnet test                                    # 18 pruebas, sin hardware
+dotnet test                                    # 19 pruebas, sin hardware
 dotnet run --project AgenteLector -- --simulado
 ```
 

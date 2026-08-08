@@ -25,6 +25,8 @@ public sealed class LectorSimulado : ILectorHuella
     private readonly Dictionary<int, byte[]> _indice = new();
 
     private readonly Queue<byte[]?> _guion = new();
+    private byte[]? _dedoInventado;
+    private int _lecturasSeguidas;
 
     /// <summary>
     /// Qué devolverá <see cref="Intentar"/> mientras no haya guion. Se usa
@@ -34,6 +36,24 @@ public sealed class LectorSimulado : ILectorHuella
 
     /// <summary>Si <see cref="Intentar"/> consume la captura o la repite.</summary>
     public bool ConsumirCaptura { get; set; } = true;
+
+    /// <summary>
+    /// Inventa un dedo que se apoya y se levanta solo, para poder recorrer el
+    /// enrolamiento entero desde el navegador sin tener el aparato.
+    ///
+    /// <para>
+    /// Lo enciende <c>--simulado</c> al arrancar la aplicación. Las pruebas lo
+    /// dejan apagado y usan <see cref="Guionizar"/>, porque una prueba que
+    /// dependiera de un dedo apareciendo solo no comprobaría nada.
+    /// </para>
+    ///
+    /// <para>
+    /// El "dedo" es siempre el MISMO dentro de una ejecución: así las tres
+    /// muestras encajan entre sí y el enrolamiento termina, igual que con una
+    /// persona que pone bien el dedo.
+    /// </para>
+    /// </summary>
+    public bool Automatico { get; set; }
 
     public bool Conectado { get; set; } = true;
 
@@ -77,6 +97,11 @@ public sealed class LectorSimulado : ILectorHuella
                 return lectura is null ? null : new Captura(lectura);
             }
 
+            if (Automatico)
+            {
+                return DedoQueSeApoyaYSeLevanta();
+            }
+
             if (ProximaCaptura is null)
             {
                 return null;
@@ -88,6 +113,18 @@ public sealed class LectorSimulado : ILectorHuella
             }
             return new Captura(plantilla);
         }
+    }
+
+    /// <summary>
+    /// Una lectura de cada dos. El hueco es el dedo levantado, y hace falta:
+    /// el enrolamiento espera a que se levante entre muestra y muestra, así
+    /// que un dedo eternamente apoyado no completaría nunca las tres.
+    /// </summary>
+    private Captura? DedoQueSeApoyaYSeLevanta()
+    {
+        _dedoInventado ??= RandomNumberGenerator.GetBytes(64);
+        _lecturasSeguidas++;
+        return _lecturasSeguidas % 2 == 1 ? new Captura(_dedoInventado) : null;
     }
 
     public void CargarPlantillas(IReadOnlyCollection<(int HuellaId, byte[] Plantilla)> plantillas)

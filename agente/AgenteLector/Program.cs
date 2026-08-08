@@ -70,7 +70,10 @@ constructor.Services.AddSingleton<ILectorHuella>(servicios =>
     {
         servicios.GetRequiredService<ILogger<Program>>()
             .LogWarning("Arrancando con lector SIMULADO: no se está leyendo ninguna huella real.");
-        return new LectorSimulado();
+        // Automático para que el enrolamiento se pueda recorrer entero desde
+        // el navegador: sin esto el sensor falso nunca "ve" un dedo y
+        // /capturar se queda esperando hasta agotar el tiempo.
+        return new LectorSimulado { Automatico = true };
     }
 
     var lector = new LectorHuella(servicios.GetRequiredService<ILogger<LectorHuella>>());
