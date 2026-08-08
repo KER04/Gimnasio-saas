@@ -62,108 +62,12 @@
     @if (autorizada() === true) {
       <hr class="border-outline-variant" />
 
-      <!-- 2. El lector de ESTE equipo. La captura la hace el programa del
-           mostrador: un navegador no puede leer un lector USB. -->
-      <div>
-        <p class="text-xs uppercase tracking-wide text-on-surface-variant">Lector de este equipo</p>
-
-        @if (comprobandoLector()) {
-          <p class="text-sm text-on-surface-variant mt-0.5">Buscando el lector…</p>
-        } @else if (estadoLector(); as estado) {
-          @if (estado.lector_conectado) {
-            <p class="text-sm text-on-surface mt-0.5 flex items-center gap-2">
-              <span class="badge-success">Conectado</span>
-              <span class="text-on-surface-variant">{{ estado.modelo }}</span>
-            </p>
-          } @else {
-            <p class="text-sm text-on-surface mt-0.5 flex flex-wrap items-center gap-2">
-              <span class="badge-warning">Sin aparato</span>
-              <span class="text-on-surface-variant">
-                El programa está abierto pero no encuentra el lector. Revisa el cable USB.
-              </span>
-              <button type="button" class="btn-secondary" (click)="reintentarLector()">
-                Volver a comprobar
-              </button>
-            </p>
-          }
-        } @else {
-          <div class="text-sm text-on-surface-variant mt-0.5 flex flex-col gap-2 items-start">
-            <p class="max-w-prose">
-              En este equipo no hay lector de huella. Puedes ver y eliminar las que ya estén
-              tomadas, pero para tomar una nueva usa el computador del mostrador donde está
-              instalado el lector.
-            </p>
-            <button type="button" class="btn-secondary" (click)="reintentarLector()">
-              Volver a comprobar
-            </button>
-          </div>
-        }
-      </div>
-
-      <!-- 3. Qué dedo y capturar. -->
-      @if (estadoLector()?.lector_conectado) {
-        <div class="flex flex-col gap-3">
-          <p class="text-xs uppercase tracking-wide text-on-surface-variant">Dedo que se va a tomar</p>
-          <div class="flex flex-wrap gap-2">
-            @for (dedo of dedos; track dedo.valor) {
-              <button type="button"
-                      class="rounded-full px-3 py-1.5 text-sm border transition-colors"
-                      [class.bg-primary]="dedoElegido() === dedo.valor"
-                      [class.text-on-primary]="dedoElegido() === dedo.valor"
-                      [class.border-primary]="dedoElegido() === dedo.valor"
-                      [class.border-outline-variant]="dedoElegido() !== dedo.valor"
-                      [class.text-on-surface]="dedoElegido() !== dedo.valor"
-                      (click)="elegirDedo(dedo.valor)">
-                {{ dedo.etiqueta }}
-                @if (dedosTomados().has(dedo.valor)) {
-                  <span class="ml-1 text-xs opacity-80" title="Ya tomado">✓</span>
-                }
-              </button>
-            }
-          </div>
-
-          @if (dedosTomados().has(dedoElegido())) {
-            <p class="text-xs text-on-surface-variant">
-              Ese dedo ya está tomado. Si lo vuelves a capturar, sustituirá al anterior — que es
-              justo lo que hay que hacer cuando el lector no lo reconoce bien.
-            </p>
-          }
-
-          <div class="flex flex-col gap-2">
-            <button type="button" class="btn-primary self-start" [disabled]="!puedeCapturar()"
-                    (click)="capturarYGuardar()">
-              @if (capturando()) { Leyendo… }
-              @else if (guardando()) { Guardando… }
-              @else { Tomar huella }
-            </button>
-
-            @if (capturando()) {
-              <!-- El SDK necesita tres lecturas del mismo dedo. Se dice
-                   cuántas van, porque si la pantalla se queda muda la gente
-                   deja el dedo apoyado esperando — y apoyado no se toman tres
-                   muestras, se toma una. -->
-              <div class="rounded-[10px] bg-surface-container-low px-4 py-3 flex flex-col gap-2">
-                <p class="text-sm text-on-surface">
-                  @if (muestrasTomadas() === 0) {
-                    Pon el dedo sobre el sensor.
-                  } @else {
-                    Levanta el dedo y vuelve a ponerlo.
-                  }
-                </p>
-                <div class="flex items-center gap-2">
-                  @for (i of [1, 2, 3]; track i) {
-                    <span class="h-2 flex-1 rounded-full"
-                          [class.bg-primary]="muestrasTomadas() >= i"
-                          [class.bg-outline-variant]="muestrasTomadas() < i"></span>
-                  }
-                  <span class="text-xs text-on-surface-variant tabular-nums">
-                    {{ muestrasTomadas() }} de {{ muestrasNecesarias() }}
-                  </span>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
+      <!-- 2. La captura. La hace el programa del mostrador: un navegador no
+           puede leer un lector USB. -->
+      @if (guardando()) {
+        <p class="text-sm text-on-surface-variant">Guardando la huella…</p>
+      } @else {
+        <app-captura-huella [dedosTomados]="dedosTomados()" (capturada)="guardar($event)" />
       }
 
       <hr class="border-outline-variant" />

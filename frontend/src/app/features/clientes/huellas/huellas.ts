@@ -2,17 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/services/auth.service';
-import {
-  BiometriaService,
-  DEDOS,
-  DedoHuella,
-  Huella,
-} from '../../../core/services/biometria.service';
-import {
-  ErrorLectorLocal,
-  EstadoLectorLocal,
-  LectorLocalService,
-} from '../../../core/services/lector-local.service';
+import { BiometriaService, DedoHuella, Huella } from '../../../core/services/biometria.service';
+import { LectorLocalService } from '../../../core/services/lector-local.service';
+import { CapturaHuella, HuellaCapturada } from '../../../shared/captura-huella/captura-huella';
 import { primerMensajeDeError } from '../../../core/utils/errores.util';
 
 /**
@@ -23,8 +15,8 @@ import { primerMensajeDeError } from '../../../core/utils/errores.util';
  * 1. El socio autoriza. Sin eso no se captura nada: la huella es un dato
  *    sensible y la Ley 1581 exige autorización expresa, aparte de la del
  *    tratamiento general. Y se puede retirar, lo que BORRA lo enrolado.
- * 2. El agente del mostrador captura la huella. El navegador no puede: el
- *    lector es USB y se maneja con el SDK de ZKTeco.
+ * 2. El agente del mostrador captura la huella (`CapturaHuella`). El
+ *    navegador no puede: el lector es USB y se maneja con el SDK de ZKTeco.
  * 3. La plantilla se manda al servidor, que la cifra y la guarda.
  *
  * Este componente vive donde vive el socio —su ficha— y no en una pantalla
@@ -33,7 +25,7 @@ import { primerMensajeDeError } from '../../../core/utils/errores.util';
  */
 @Component({
   selector: 'app-cliente-huellas',
-  imports: [],
+  imports: [CapturaHuella],
   templateUrl: './huellas.html',
 })
 export class ClienteHuellas {
@@ -46,8 +38,6 @@ export class ClienteHuellas {
    * partir de aquí lo cambia esta pantalla, no la ficha. */
   readonly autorizacionInicial = input<boolean | null>(null);
 
-  protected readonly dedos = DEDOS;
-
   protected readonly puedeGestionar = computed(() =>
     this.authService.tienePermiso('clientes.biometria'),
   );
@@ -58,59 +48,20 @@ export class ClienteHuellas {
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<string | null>(null);
 
-  /** `null` mientras se pregunta, y también cuando en este equipo no hay
-   * agente: no tener lector es lo normal en casi todos los equipos. */
-  protected readonly estadoLector = signal<EstadoLectorLocal | null>(null);
-  protected readonly comprobandoLector = signal(true);
-
-  protected readonly capturando = signal(false);
   protected readonly guardando = signal(false);
   protected readonly eliminandoId = signal<number | null>(null);
   protected readonly cambiandoAutorizacion = signal(false);
-
   protected readonly confirmandoRetirada = signal(false);
-  protected readonly dedoElegido = signal<DedoHuella>('indice_derecho');
-
-  /** El SDK necesita tres lecturas del mismo dedo para armar la plantilla de
-   * registro. Con una sola, el lector luego no lo reconoce bien. */
-  protected readonly muestrasTomadas = signal(0);
-  protected readonly muestrasNecesarias = signal(3);
-  private seguimiento: ReturnType<typeof setInterval> | null = null;
 
   /** Un dedo ya enrolado se puede volver a capturar (sustituye al anterior),
    * pero conviene que se vea cuál está tomado para no repetir sin querer. */
   protected readonly dedosTomados = computed(
-    () => new Set(this.huellas().map((h) => h.dedo)),
+    () => new Set<DedoHuella>(this.huellas().map((h) => h.dedo)),
   );
-
-  protected readonly puedeCapturar = computed(
-    () =>
-      this.puedeGestionar() &&
-      this.autorizada() === true &&
-      this.estadoLector()?.lector_conectado === true &&
-      !this.capturando() &&
-      !this.guardando(),
-  );
-
-  constructor() {
-    this.comprobarLector();
-  }
 
   ngOnInit(): void {
     this.autorizada.set(this.autorizacionInicial());
     this.cargarHuellas();
-  }
-
-  private comprobarLector(): void {
-    this.comprobandoLector.set(true);
-    this.lectorLocal.estado().subscribe((estado) => {
-      this.estadoLector.set(estado);
-      this.comprobandoLector.set(false);
-    });
-  }
-
-  protected reintentarLector(): void {
-    this.comprobarLector();
   }
 
   private cargarHuellas(): void {
@@ -169,6 +120,8 @@ export class ClienteHuellas {
               ? `Autorización retirada. Se eliminaron ${resultado.huellas_eliminadas} huella(s).`
               : 'Autorización retirada.',
           );
+          // El lector tiene que olvidarla ya, no dentro de quince minutos.
+          this.lectorLocal.sincronizar().subscribe();
         } else {
           this.aviso.set('Autorización registrada. Ya se puede enrolar la huella.');
         }
@@ -183,84 +136,19 @@ export class ClienteHuellas {
     });
   }
 
-  // --- Captura y enrolamiento ---
+  // --- Guardar lo capturado ---
 
-  protected elegirDedo(dedo: DedoHuella): void {
-    this.dedoElegido.set(dedo);
-  }
-
-  /**
-   * Pide la huella al agente y, si llega, la manda al servidor.
-   *
-   * Son dos pasos y se distinguen en pantalla a propósito: si falla el
-   * primero el problema está en el mostrador (el aparato, el dedo), y si
-   * falla el segundo está en el servidor (la autorización, la calidad).
-   * Mezclarlos dejaría al operario sin saber dónde mirar.
-   */
-  protected capturarYGuardar(): void {
-    if (!this.puedeCapturar()) {
-      return;
-    }
+  protected guardar(captura: HuellaCapturada): void {
     this.error.set(null);
     this.aviso.set(null);
-    this.capturando.set(true);
-    this.muestrasTomadas.set(0);
-    this.seguirElProgreso();
-
-    this.lectorLocal.capturar().subscribe({
-      next: (captura) => {
-        this.dejarDeSeguirElProgreso();
-        this.capturando.set(false);
-        this.guardar(captura.plantilla, captura.calidad);
-      },
-      error: (fallo: unknown) => {
-        this.dejarDeSeguirElProgreso();
-        this.capturando.set(false);
-        this.error.set(
-          fallo instanceof ErrorLectorLocal
-            ? fallo.message
-            : 'No se pudo leer la huella. Vuelve a intentarlo.',
-        );
-      },
-    });
-  }
-
-  /**
-   * Pregunta al agente cuántas muestras lleva, mientras `capturar()` espera.
-   *
-   * Sin esto la pantalla diría "pon el dedo" una vez y se quedaría muda
-   * durante las otras dos, así que la gente deja el dedo apoyado esperando a
-   * que pase algo — y apoyado no se toman tres muestras, se toma una.
-   */
-  private seguirElProgreso(): void {
-    this.dejarDeSeguirElProgreso();
-    this.seguimiento = setInterval(() => {
-      this.lectorLocal.progreso().subscribe((progreso) => {
-        if (progreso) {
-          this.muestrasTomadas.set(progreso.paso);
-          this.muestrasNecesarias.set(progreso.de);
-        }
-      });
-    }, 400);
-  }
-
-  private dejarDeSeguirElProgreso(): void {
-    if (this.seguimiento !== null) {
-      clearInterval(this.seguimiento);
-      this.seguimiento = null;
-    }
-  }
-
-  ngOnDestroy(): void {
-    // Salir de la ficha con una captura en curso dejaría el sondeo vivo para
-    // siempre.
-    this.dejarDeSeguirElProgreso();
-  }
-
-  private guardar(plantilla: string, calidad: number): void {
     this.guardando.set(true);
+
     this.biometria
-      .enrolar(this.clienteId(), { dedo: this.dedoElegido(), plantilla, calidad })
+      .enrolar(this.clienteId(), {
+        dedo: captura.dedo,
+        plantilla: captura.plantilla,
+        calidad: captura.calidad,
+      })
       .subscribe({
         next: (huella) => {
           this.guardando.set(false);
@@ -299,6 +187,7 @@ export class ClienteHuellas {
         this.eliminandoId.set(null);
         this.huellas.set(this.huellas().filter((h) => h.id !== huella.id));
         this.aviso.set(`${huella.dedo_nombre} eliminado.`);
+        this.lectorLocal.sincronizar().subscribe();
       },
       error: () => {
         this.eliminandoId.set(null);

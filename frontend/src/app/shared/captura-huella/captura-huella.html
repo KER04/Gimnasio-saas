@@ -1,0 +1,75 @@
+@if (error(); as texto) {
+  <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2 mb-3" role="alert">
+    {{ texto }}
+  </p>
+}
+
+@if (!comprobado()) {
+  <p class="text-sm text-on-surface-variant">Buscando el lector…</p>
+} @else if (!hayLector()) {
+  <!-- Que no haya lector aquí es lo NORMAL en casi todos los equipos: el
+       portátil del dueño, un móvil. No se presenta como un error. -->
+  <p class="text-sm text-on-surface-variant max-w-prose">
+    En este equipo no hay lector de huella. Para tomarla, usa el computador del mostrador donde
+    está conectado el aparato.
+  </p>
+} @else {
+  <div class="flex flex-col gap-3">
+    <p class="text-xs uppercase tracking-wide text-on-surface-variant">Dedo que se va a tomar</p>
+    <div class="flex flex-wrap gap-2">
+      @for (dedo of dedos; track dedo.valor) {
+        <button type="button"
+                class="rounded-full px-3 py-1.5 text-sm border transition-colors"
+                [class.bg-primary]="dedoElegido() === dedo.valor"
+                [class.text-on-primary]="dedoElegido() === dedo.valor"
+                [class.border-primary]="dedoElegido() === dedo.valor"
+                [class.border-outline-variant]="dedoElegido() !== dedo.valor"
+                [class.text-on-surface]="dedoElegido() !== dedo.valor"
+                (click)="elegirDedo(dedo.valor)">
+          {{ dedo.etiqueta }}
+          @if (dedosTomados().has(dedo.valor)) {
+            <span class="ml-1 text-xs opacity-80" title="Ya tomado">✓</span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (dedosTomados().has(dedoElegido())) {
+      <p class="text-xs text-on-surface-variant">
+        Ese dedo ya está tomado. Si lo vuelves a capturar, sustituirá al anterior — que es justo
+        lo que hay que hacer cuando el lector no lo reconoce bien.
+      </p>
+    }
+
+    <div>
+      <button type="button" class="btn-primary" [disabled]="capturando()" (click)="capturar()">
+        {{ capturando() ? 'Leyendo…' : textoBoton() }}
+      </button>
+    </div>
+
+    @if (capturando()) {
+      <!-- El SDK necesita tres lecturas del mismo dedo. Se dice cuántas van,
+           porque si la pantalla se queda muda la gente deja el dedo apoyado
+           esperando — y apoyado no se toman tres muestras, se toma una. -->
+      <div class="rounded-[10px] bg-surface-container-low px-4 py-3 flex flex-col gap-2">
+        <p class="text-sm text-on-surface">
+          @if (muestrasTomadas() === 0) {
+            Pon el dedo sobre el sensor.
+          } @else {
+            Levanta el dedo y vuelve a ponerlo.
+          }
+        </p>
+        <div class="flex items-center gap-2">
+          @for (i of [1, 2, 3]; track i) {
+            <span class="h-2 flex-1 rounded-full"
+                  [class.bg-primary]="muestrasTomadas() >= i"
+                  [class.bg-outline-variant]="muestrasTomadas() < i"></span>
+          }
+          <span class="text-xs text-on-surface-variant tabular-nums">
+            {{ muestrasTomadas() }} de {{ muestrasNecesarias() }}
+          </span>
+        </div>
+      </div>
+    }
+  </div>
+}

@@ -5,7 +5,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
+import { BiometriaService, DEDOS } from '../../../core/services/biometria.service';
 import { ClientesService } from '../../../core/services/clientes.service';
+import { LectorLocalService } from '../../../core/services/lector-local.service';
+import { CapturaHuella, HuellaCapturada } from '../../../shared/captura-huella/captura-huella';
+import { primerMensajeDeError } from '../../../core/utils/errores.util';
 import { SedesService } from '../../../core/services/sedes.service';
 import { PlanesService } from '../../../core/services/planes.service';
 import { Cliente, Sexo } from '../../../core/models/cliente.model';
@@ -59,12 +63,14 @@ function hoyISO(): string {
  */
 @Component({
   selector: 'app-clientes-formulario',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, CapturaHuella],
   templateUrl: './formulario.html',
 })
 export class ClientesFormulario {
   private readonly fb = inject(FormBuilder);
   private readonly clientesService = inject(ClientesService);
+  private readonly biometria = inject(BiometriaService);
+  private readonly lectorLocal = inject(LectorLocalService);
   private readonly sedesService = inject(SedesService);
   private readonly planesService = inject(PlanesService);
   private readonly http = inject(HttpClient);
@@ -84,6 +90,20 @@ export class ClientesFormulario {
   protected readonly erroresCampo = signal<ErroresDeCampo>({});
 
   protected readonly titulo = computed(() => (this.esEdicion ? 'Editar cliente' : 'Nuevo cliente'));
+
+  /**
+   * La huella tomada mientras se rellena el alta, esperando a que el cliente
+   * exista.
+   *
+   * Aquí está la particularidad de enrolar en el alta: el endpoint es
+   * ``/clientes/{id}/huellas/`` y todavía no hay id. La captura, en cambio,
+   * no necesita servidor —la hace el agente del mostrador—, así que se puede
+   * tomar ahora y guardarla en cuanto el cliente se cree.
+   *
+   * Vive en memoria del navegador y no se escribe en ningún sitio. Si el alta
+   * falla o se abandona, desaparece con la pantalla.
+   */
+  protected readonly huellaPendiente = signal<HuellaCapturada | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
     nombre: this.fb.nonNullable.control('', [Validators.required]),
@@ -332,18 +352,87 @@ export class ClientesFormulario {
 
     peticion$.subscribe({
       next: (cliente) => {
-        if (this.esEdicion || !plan) {
+        if (this.esEdicion) {
           this.enviando.set(false);
           this.router.navigate(['/clientes', cliente.id]);
           return;
         }
-        this.registrarVentaDelPlan(cliente, plan);
+        // La huella va ANTES que la venta del plan: es lo que tiene a la
+        // persona esperando con el dedo puesto, y si algo falla después el
+        // cliente ya quedó enrolado.
+        this.guardarHuellaPendiente(cliente, () => {
+          if (!plan) {
+            this.enviando.set(false);
+            this.router.navigate(['/clientes', cliente.id]);
+            return;
+          }
+          this.registrarVentaDelPlan(cliente, plan);
+        });
       },
       error: (error: unknown) => {
         this.enviando.set(false);
         this.manejarError(error);
       },
     });
+  }
+
+  protected huellaCapturada(captura: HuellaCapturada): void {
+    this.huellaPendiente.set(captura);
+  }
+
+  protected descartarHuella(): void {
+    this.huellaPendiente.set(null);
+  }
+
+  protected nombreDelDedo(dedo: string): string {
+    return DEDOS.find((d) => d.valor === dedo)?.etiqueta ?? dedo;
+  }
+
+  /**
+   * Guarda la huella que se tomó durante el alta, ya con el cliente creado.
+   *
+   * Nunca corta el flujo: el cliente YA EXISTE pase lo que pase aquí, igual
+   * que con la venta del plan. Si la huella falla, se avisa y se sigue a su
+   * ficha, donde se puede volver a tomar — dejar al operario en un formulario
+   * con un cliente ya creado detrás sería mucho peor.
+   */
+  private guardarHuellaPendiente(cliente: Cliente, continuar: () => void): void {
+    const captura = this.huellaPendiente();
+    if (!captura) {
+      continuar();
+      return;
+    }
+
+    this.biometria
+      .enrolar(cliente.id, {
+        dedo: captura.dedo,
+        plantilla: captura.plantilla,
+        calidad: captura.calidad,
+      })
+      .subscribe({
+        next: () => {
+          this.huellaPendiente.set(null);
+          // Para que pueda entrar por la puerta ahora mismo y no dentro de
+          // quince minutos, con él todavía en el mostrador.
+          this.lectorLocal.sincronizar().subscribe();
+          continuar();
+        },
+        error: (error: unknown) => {
+          const motivo =
+            error instanceof HttpErrorResponse ? primerMensajeDeError(error.error) : null;
+          // `alert` y no un aviso en pantalla, igual que el fallo de la venta
+          // del plan aquí al lado: acto seguido se navega a la ficha, así que
+          // cualquier mensaje puesto en ESTA pantalla se perdería sin que
+          // nadie lo leyera. Esto hay que leerlo: el cliente quedó creado y
+          // creyendo que tiene la huella puesta.
+          alert(
+            `Se creó el cliente, pero no se pudo guardar su huella${
+              motivo ? `: ${motivo}` : ''
+            }. Puedes tomarla desde su ficha.`,
+          );
+          continuar();
+        },
+      });
   }
 
   /** Paso 2 del alta (solo si se eligió un plan): registra la venta que crea

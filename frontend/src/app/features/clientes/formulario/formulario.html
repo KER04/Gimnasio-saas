@@ -150,6 +150,41 @@
             </span>
           </label>
         </section>
+
+        <!-- Huella. Solo al crear, y solo si autorizó: la ley exige permiso
+             expreso antes de capturar nada, así que el bloque no aparece
+             hasta que se marca la casilla de arriba.
+
+             Se puede tomar aquí, con el cliente delante, aunque todavía no
+             exista en el sistema: la captura la hace el lector de este
+             equipo y no necesita servidor. La plantilla espera en memoria y
+             se guarda en cuanto se crea el cliente. -->
+        @if (form.controls.autoriza_biometria.value) {
+          <section class="flex flex-col gap-3 border-t border-outline-variant pt-5">
+            <div>
+              <h2 class="text-headline-md text-on-surface">Huella</h2>
+              <p class="text-sm text-on-surface-variant mt-1 max-w-prose">
+                Opcional. Tomarla ahora le evita al cliente volver al mostrador; también se puede
+                hacer después desde su ficha.
+              </p>
+            </div>
+
+            @if (huellaPendiente(); as tomada) {
+              <div class="rounded-[10px] bg-success-bg text-success-text px-4 py-3
+                          flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm">
+                  <strong>{{ nombreDelDedo(tomada.dedo) }}</strong> tomado (calidad
+                  {{ tomada.calidad }}). Se guardará al crear el cliente.
+                </p>
+                <button type="button" class="btn-secondary" (click)="descartarHuella()">
+                  Tomar otra
+                </button>
+              </div>
+            } @else {
+              <app-captura-huella (capturada)="huellaCapturada($event)" />
+            }
+          </section>
+        }
       }
       </div>
 
