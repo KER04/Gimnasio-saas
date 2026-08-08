@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -103,14 +105,26 @@ public sealed class ClienteApi
     /// red tiene que quedar registrada a las 6:10, o el informe de horas pico
     /// dirá cualquier cosa.
     /// </param>
+    /// <param name="desdeLaCola">
+    /// La entrada estuvo esperando porque no había internet. Va aparte de la
+    /// hora y no se deduce de ella: la hora se manda siempre, también en el
+    /// caso normal, y si el servidor lo dedujera marcaría como "sin conexión"
+    /// absolutamente toda entrada por huella.
+    /// </param>
     public async Task<ResultadoIngreso> ReportarEntradaAsync(
-        int clienteId, int calidad, DateTimeOffset momento, CancellationToken ct)
+        int clienteId, int calidad, DateTimeOffset momento, bool desdeLaCola, CancellationToken ct)
     {
         try
         {
-            var respuesta = await _http.PostAsJsonAsync(
+            var respuesta = await _http.PostAsync(
                 "api/biometria/asistencia/",
-                new { cliente = clienteId, calidad, fecha_hora = momento },
+                Json(new
+                {
+                    cliente = clienteId,
+                    calidad,
+                    fecha_hora = momento,
+                    registrado_offline = desdeLaCola,
+                }),
                 ct);
 
             AsegurarQueNoEsUnTokenMalo(respuesta);
@@ -139,8 +153,8 @@ public sealed class ClienteApi
     {
         try
         {
-            await _http.PostAsJsonAsync(
-                "api/biometria/intento-fallido/", new { calidad_captura = calidad }, ct);
+            await _http.PostAsync(
+                "api/biometria/intento-fallido/", Json(new { calidad_captura = calidad }), ct);
         }
         catch (Exception excepcion) when (excepcion is HttpRequestException or TaskCanceledException)
         {
@@ -151,6 +165,24 @@ public sealed class ClienteApi
             _log.LogDebug("No se pudo reportar un intento fallido; se descarta.");
         }
     }
+
+    /// <summary>
+    /// Cuerpo JSON con <c>Content-Length</c>.
+    ///
+    /// <para>
+    /// Y no <c>PostAsJsonAsync</c>, que parece lo obvio: ese manda el cuerpo
+    /// TROCEADO (<c>Transfer-Encoding: chunked</c>), porque no sabe de
+    /// antemano cuánto va a ocupar. El servidor de desarrollo de Django no
+    /// entiende cuerpos troceados: se queda con la petición vacía, responde
+    /// 400 e intenta leer la cabecera del trozo siguiente como si fuera otra
+    /// petición. El resultado era una asistencia que fallaba siempre en
+    /// local, con un mensaje que no decía nada, y que en producción —detrás
+    /// de gunicorn— habría funcionado, que es la peor forma de tener un
+    /// fallo: la que solo aparece donde se desarrolla.
+    /// </para>
+    /// </summary>
+    private static StringContent Json(object cuerpo) =>
+        new(JsonSerializer.Serialize(cuerpo), Encoding.UTF8, "application/json");
 
     private void AsegurarQueNoEsUnTokenMalo(HttpResponseMessage respuesta)
     {

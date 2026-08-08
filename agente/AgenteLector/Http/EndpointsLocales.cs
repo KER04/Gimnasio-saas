@@ -70,9 +70,21 @@ public static class EndpointsLocales
             });
         });
 
+        // La llama la pantalla en cuanto el servidor confirma que guardó una
+        // huella nueva. Sin esto, el socio que acaba de enrolarse tendría que
+        // esperar al siguiente ciclo de sincronización para poder entrar.
+        app.MapPost("/sincronizar", async (SincronizadorPlantillas sincronizador, CancellationToken ct) =>
+        {
+            var funciono = await sincronizador.SincronizarAsync(ct);
+            return Results.Ok(new
+            {
+                sincronizado = funciono,
+                huellas_cargadas = sincronizador.HuellasCargadas,
+            });
+        });
+
         app.MapPost("/capturar", async (
             TurnoDelLector turno,
-            SincronizadorPlantillas sincronizador,
             ILogger<Marca> log,
             CancellationToken ct) =>
         {
@@ -93,11 +105,13 @@ public static class EndpointsLocales
                 var enrolamiento = await turno.EnrolarAsync(
                     paso => log.LogDebug("Muestra {Paso} tomada.", paso), limite.Token);
 
-                // Se sincroniza en caliente para que el socio recién enrolado
-                // pueda entrar por la puerta ahora mismo y no dentro de
-                // quince minutos, con él todavía en el mostrador.
-                _ = Task.Run(() => sincronizador.SincronizarAsync(CancellationToken.None), CancellationToken.None);
-
+                // Aquí NO se sincroniza. La huella todavía no existe en el
+                // servidor: la manda el navegador DESPUÉS de recibir esta
+                // respuesta. Sincronizar ahora bajaría la lista de antes y
+                // dejaría al socio recién enrolado sin poder entrar hasta el
+                // siguiente ciclo, con él todavía en el mostrador y el lector
+                // diciéndole que no lo reconoce. Quien avisa es la pantalla,
+                // con POST /sincronizar, cuando el servidor ya la guardó.
                 return Results.Ok(new
                 {
                     plantilla = Convert.ToBase64String(enrolamiento.Plantilla),

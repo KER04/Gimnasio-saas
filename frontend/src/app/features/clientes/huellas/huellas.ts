@@ -270,6 +270,12 @@ export class ClienteHuellas {
             huella,
           ]);
           this.aviso.set(`${huella.dedo_nombre} enrolado (calidad ${huella.calidad}).`);
+
+          // Ahora que el servidor la guardó, el lector puede bajarla. Si no
+          // se le avisa aquí, el socio no podría entrar por la puerta hasta
+          // el siguiente ciclo —quince minutos—, todavía en el mostrador y
+          // con el lector diciéndole que no lo reconoce.
+          this.lectorLocal.sincronizar().subscribe();
         },
         error: (respuesta: HttpErrorResponse) => {
           this.guardando.set(false);

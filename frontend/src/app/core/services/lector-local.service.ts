@@ -46,10 +46,28 @@ const ESPERA_CAPTURA_MS = 30_000;
  * poder decir "aquí no hay lector" sin hacer esperar a nadie. */
 const ESPERA_ESTADO_MS = 2_000;
 
+/** Lo último que pasó en la puerta de este equipo. */
+export interface UltimoIngreso {
+  /** ISO. Sirve para saber si es nuevo respecto a lo que ya se enseñó. */
+  momento: string;
+  /** El nombre del socio, o "No reconocido". */
+  titulo: string;
+  /** Qué decirle a la persona. `null` cuando no hay nada que añadir. */
+  mensaje: string | null;
+  paso: boolean;
+}
+
 export interface EstadoLectorLocal {
   version: string;
   lector_conectado: boolean;
   modelo: string;
+  /** `null` en un equipo que no vigila la puerta. */
+  sede: string | null;
+  huellas_cargadas: number;
+  ultima_sincronizacion: string | null;
+  /** Entradas registradas sin conexión, todavía sin reportar. */
+  entradas_pendientes: number;
+  ultimo_ingreso: UltimoIngreso | null;
 }
 
 export interface CapturaHuella {
@@ -115,6 +133,24 @@ export class LectorLocalService {
     return this.http.get<ProgresoCaptura>(`${BASE_AGENTE}/captura/progreso`).pipe(
       timeout(ESPERA_ESTADO_MS),
       catchError(() => of(null)),
+    );
+  }
+
+  /**
+   * Le dice al agente que vuelva a bajar las huellas.
+   *
+   * Se llama en cuanto el servidor confirma un enrolamiento. Sin esto, el
+   * socio que acaba de dar su huella no podría entrar por la puerta hasta el
+   * siguiente ciclo de sincronización —quince minutos—, con él todavía en el
+   * mostrador y el lector diciéndole que no lo reconoce.
+   *
+   * No falla nunca hacia fuera: si el agente no responde, la huella ya está
+   * guardada y el ciclo normal la recogerá igual.
+   */
+  sincronizar(): Observable<void> {
+    return this.http.post<void>(`${BASE_AGENTE}/sincronizar`, {}).pipe(
+      timeout(ESPERA_ESTADO_MS),
+      catchError(() => of(undefined)),
     );
   }
 

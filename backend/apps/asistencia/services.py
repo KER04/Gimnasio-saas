@@ -99,6 +99,7 @@ def registrar_asistencia(
     cliente_id=None,
     sede_id=None,
     fecha_hora=None,
+    registrado_offline=False,
     using='default',
 ):
     """Registra un ingreso al gimnasio (RF-15, sin biometría).
@@ -114,12 +115,14 @@ def registrar_asistencia(
     :param cedula: obligatoria si ``metodo='manual_cedula'``.
     :param venta_id: obligatoria si ``metodo='sesion_anonima'`` (CHECK
         ``ck_asist_anonima``: una sesión anónima siempre viene de una venta).
-    :param fecha_hora: cuándo ocurrió el ingreso, si no fue ahora mismo. Lo
-        manda el agente del lector al vaciar las entradas que guardó mientras
-        no había internet: sin esto, una mañana entera de asistencias
-        quedaría registrada a la hora en que volvió la conexión. Cuando
-        llega, la fila queda marcada con ``registrado_offline`` y
-        ``sincronizado_en``, que el esquema ya preveía justo para esto.
+    :param fecha_hora: cuándo ocurrió el ingreso, si no fue ahora mismo. El
+        agente del lector la manda SIEMPRE, porque es más exacta que el
+        momento en que llega la petición.
+    :param registrado_offline: la entrada estuvo esperando en la cola del
+        agente porque no había internet. Marca la fila con
+        ``registrado_offline`` y ``sincronizado_en``, que el esquema ya
+        preveía justo para esto. Aparte de ``fecha_hora`` a propósito: ver el
+        comentario en el ``create``.
     :param autorizado_por_id: obligatorio si el cliente NO tiene membresía
         vigente (CHECK ``ck_asist_autorizacion``, decisión 12).
     :param motivo_autorizacion: obligatorio junto con ``autorizado_por_id``.
@@ -250,19 +253,18 @@ def registrar_asistencia(
 
     try:
         with transaction.atomic(using=using):
-            # Solo se tocan estas tres columnas cuando el ingreso NO es de
-            # ahora: dejarlas fuera en el caso normal conserva el
-            # `clock_timestamp()` de la base y evita marcar como "offline"
-            # todo lo que pasa por el mostrador.
-            de_la_cola = (
-                {
-                    'fecha_hora': fecha_hora,
-                    'registrado_offline': True,
-                    'sincronizado_en': timezone.now(),
-                }
-                if fecha_hora is not None
-                else {}
-            )
+            # La hora se fija cuando la mandan; el marcaje de "offline" solo
+            # cuando lo dicen. Son cosas distintas: el lector manda la hora
+            # SIEMPRE, porque siempre es más exacta que el momento en que
+            # llega la petición, y deducir de ahí que estuvo sin conexión
+            # marcaría toda entrada por huella y la columna dejaría de
+            # distinguir nada.
+            de_la_cola = {}
+            if fecha_hora is not None:
+                de_la_cola['fecha_hora'] = fecha_hora
+            if registrado_offline:
+                de_la_cola['registrado_offline'] = True
+                de_la_cola['sincronizado_en'] = timezone.now()
 
             asistencia = Asistencia.objects.using(using).create(
                 tenant=tenant,

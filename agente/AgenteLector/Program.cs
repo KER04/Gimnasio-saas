@@ -20,10 +20,28 @@ using AgenteLector.Zk;
 
 var constructor = WebApplication.CreateBuilder(args);
 
-// config.json, junto al ejecutable, para poder editarlo con el Bloc de notas
-// en un mostrador. `reloadOnChange` a propósito: cambiar la dirección del
-// servidor no debería obligar a reiniciar nada.
-constructor.Configuration.AddJsonFile("config.json", optional: false, reloadOnChange: true);
+// Qué archivo de configuración usar. Por defecto `config.json`, junto al
+// ejecutable, para poder editarlo con el Bloc de notas en un mostrador.
+//
+// `--config otro.json` existe para poder apuntar el MISMO agente a
+// producción o a un servidor local sin reescribir el archivo cada vez, que
+// es como se acaba probando contra producción por accidente -- o peor,
+// mandando a producción las huellas de prueba.
+var archivoConfig = LeerArchivoConfig(args);
+
+if (!File.Exists(Path.Combine(AppContext.BaseDirectory, archivoConfig)) &&
+    !File.Exists(archivoConfig))
+{
+    Console.Error.WriteLine();
+    Console.Error.WriteLine($"No se encuentra \"{archivoConfig}\" junto a este programa.");
+    Console.Error.WriteLine("Copia config.example.json a config.json y rellénalo.");
+    Console.Error.WriteLine();
+    return 1;
+}
+
+// `reloadOnChange` a propósito: cambiar la dirección del servidor no debería
+// obligar a reiniciar nada.
+constructor.Configuration.AddJsonFile(archivoConfig, optional: false, reloadOnChange: true);
 
 constructor.Services.Configure<OpcionesAgente>(
     constructor.Configuration.GetSection(OpcionesAgente.Seccion));
@@ -98,11 +116,27 @@ app.UseCors();
 EndpointsLocales.Mapear(app);
 
 app.Logger.LogInformation(
-    "Agente del lector escuchando en http://127.0.0.1:{Puerto}. Servidor: {Servidor}",
-    opciones.PuertoLocal, opciones.UrlServidor);
+    "Agente del lector escuchando en http://127.0.0.1:{Puerto}. Servidor: {Servidor} ({Config})",
+    opciones.PuertoLocal, opciones.UrlServidor, archivoConfig);
 
 app.Run();
 return 0;
+
+/// <summary>
+/// Lee <c>--config archivo.json</c>. Devuelve <c>config.json</c> si no viene.
+///
+/// A mano y sin librería de argumentos: es la única opción que acepta el
+/// programa, y traer una dependencia entera para leerla sería desmedido.
+/// </summary>
+static string LeerArchivoConfig(string[] argumentos)
+{
+    var posicion = Array.IndexOf(argumentos, "--config");
+    if (posicion >= 0 && posicion + 1 < argumentos.Length)
+    {
+        return argumentos[posicion + 1];
+    }
+    return "config.json";
+}
 
 /// <summary>Necesario para poder inyectar <c>ILogger&lt;Program&gt;</c>.</summary>
 public partial class Program;

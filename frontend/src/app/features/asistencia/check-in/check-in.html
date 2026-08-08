@@ -6,6 +6,11 @@
     </p>
   </div>
 
+  <!-- Quién acaba de entrar por huella. Va arriba del todo y a lo ancho: en
+       un mostrador con fila, eso es lo que hay que ver sin buscarlo. Solo
+       aparece en equipos que tienen lector. -->
+  <app-puerta-huella (ingresoRegistrado)="refrescarHistorial()" />
+
   <div class="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
     <div class="flex flex-col gap-5">
       @if (ultimoRegistro(); as registro) {

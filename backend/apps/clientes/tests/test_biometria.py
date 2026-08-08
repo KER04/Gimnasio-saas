@@ -663,7 +663,11 @@ class AgenteTestCase(TestCase):
 
         respuesta = self.client.post(
             '/api/biometria/asistencia/',
-            {'cliente': self.datos['cliente'].id, 'fecha_hora': hace_dos_horas.isoformat()},
+            {
+                'cliente': self.datos['cliente'].id,
+                'fecha_hora': hace_dos_horas.isoformat(),
+                'registrado_offline': True,
+            },
             content_type='application/json', **self.cabeceras,
         )
         self.assertEqual(respuesta.status_code, 201, respuesta.content)
@@ -678,7 +682,29 @@ class AgenteTestCase(TestCase):
         self.assertTrue(asistencia.registrado_offline)
         self.assertIsNotNone(asistencia.sincronizado_en)
 
-    def test_una_entrada_normal_no_queda_marcada_como_offline(self):
+    def test_mandar_la_hora_no_marca_la_entrada_como_offline(self):
+        """El lector manda la hora SIEMPRE, porque es más exacta que el
+        momento en que llega la petición. Si de eso se dedujera que estuvo sin
+        conexión, toda entrada por huella quedaría marcada y la columna
+        dejaría de distinguir nada."""
+        self._dar_membresia_vigente()
+        ahora = timezone.now()
+
+        respuesta = self.client.post(
+            '/api/biometria/asistencia/',
+            {'cliente': self.datos['cliente'].id, 'fecha_hora': ahora.isoformat()},
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+        with tenant_context(self.datos['tenant'].id):
+            asistencia = Asistencia.objects.get(pk=respuesta.json()['asistencia_id'])
+
+        self.assertAlmostEqual(asistencia.fecha_hora, ahora, delta=datetime.timedelta(seconds=2))
+        self.assertFalse(asistencia.registrado_offline)
+        self.assertIsNone(asistencia.sincronizado_en)
+
+    def test_una_entrada_sin_hora_tampoco(self):
         self._dar_membresia_vigente()
         respuesta = self.client.post(
             '/api/biometria/asistencia/', {'cliente': self.datos['cliente'].id},

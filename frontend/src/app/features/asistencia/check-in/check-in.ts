@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { PuertaHuella } from '../puerta/puerta';
 import { AsistenciasService } from '../../../core/services/asistencias.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ClientesService } from '../../../core/services/clientes.service';
@@ -51,11 +52,14 @@ const FILTROS: { valor: EstadoFiltroCliente | ''; etiqueta: string }[] = [
  * —renovar la membresía o cobrarle una sesión suelta— en vez de mandarlo a
  * otra pantalla y perder al cliente en el mostrador.
  *
- * Sin biometría: el lector no existe todavía.
+ * La entrada por HUELLA no pasa por aquí: la registra el lector contra el
+ * servidor sin que nadie toque esta pantalla. Lo que sí vive aquí es
+ * `PuertaHuella`, el panel que enseña quién acaba de entrar — y que avisa
+ * para refrescar el historial, porque si no esta pantalla no se enteraría.
  */
 @Component({
   selector: 'app-asistencia-check-in',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PuertaHuella],
   templateUrl: './check-in.html',
 })
 export class AsistenciaCheckIn {
@@ -695,6 +699,13 @@ export class AsistenciaCheckIn {
     this.accion.set('ninguna');
     this.errorAccion.set(null);
     this.ventaSesion.set(null);
+  }
+
+  /** Lo llama el panel de la puerta cuando alguien entra por huella: esa
+   * asistencia la registró el lector contra el servidor, así que la pantalla
+   * no se entera de nada si no vuelve a preguntar. */
+  protected refrescarHistorial(): void {
+    this.cargarHistorial();
   }
 
   private cargarHistorial(): void {

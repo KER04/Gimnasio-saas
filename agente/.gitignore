@@ -7,3 +7,4 @@ config.json
 
 # Entradas registradas sin conexión, pendientes de reportar.
 entradas-pendientes.json
+config.dev.json

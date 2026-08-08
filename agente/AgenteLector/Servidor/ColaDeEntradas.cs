@@ -117,7 +117,7 @@ public sealed class ColaDeEntradas
             {
                 var entrada = _pendientes[0];
                 var resultado = await api.ReportarEntradaAsync(
-                    entrada.ClienteId, entrada.Calidad, entrada.Momento, ct);
+                    entrada.ClienteId, entrada.Calidad, entrada.Momento, desdeLaCola: true, ct);
 
                 if (resultado is ResultadoIngreso.SinConexion)
                 {

@@ -179,6 +179,15 @@ class AsistenciaPorHuellaSerializer(serializers.Serializer):
     #: cosa. Opcional: si no viene, se usa el momento de la petición.
     fecha_hora = serializers.DateTimeField(required=False)
 
+    #: Si esta entrada estuvo esperando en la cola del agente.
+    #:
+    #: Va aparte de ``fecha_hora`` y no se deduce de ella: el agente manda la
+    #: hora SIEMPRE, también en el caso normal, porque siempre es más exacta
+    #: que el momento en que llega la petición. Deducirlo marcaba como
+    #: "registrada sin conexión" absolutamente toda entrada por huella, y la
+    #: columna dejaba de distinguir nada.
+    registrado_offline = serializers.BooleanField(required=False, default=False)
+
     def validate_fecha_hora(self, valor):
         """El agente no puede fechar una entrada donde le convenga.
 

@@ -366,6 +366,7 @@ class AsistenciaPorHuellaView(_VistaDeAgente):
                 metodo=Asistencia.MetodoAsistencia.HUELLA,
                 cliente_id=cliente.id,
                 fecha_hora=entrada.validated_data.get('fecha_hora'),
+                registrado_offline=entrada.validated_data['registrado_offline'],
             )
         except AsistenciaError as exc:
             # Membresía vencida, antipassback... El agente lo enseña en

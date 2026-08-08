@@ -1,0 +1,58 @@
+<!-- Sin agente en este equipo no hay puerta que enseñar. No es un error: la
+     mayoría de los equipos no tienen lector. -->
+@if (comprobado() && estado(); as lector) {
+<section class="flex flex-col gap-2">
+  <div class="flex items-center justify-between gap-3 px-1">
+    <h2 class="text-label-sm uppercase tracking-wider text-on-surface-variant">Puerta</h2>
+    <span class="text-xs text-on-surface-variant">
+      @if (lector.lector_conectado) {
+        {{ lector.huellas_cargadas }} huellas cargadas
+      } @else {
+        Lector desconectado
+      }
+      @if (lector.entradas_pendientes > 0) {
+        · {{ lector.entradas_pendientes }} sin reportar
+      }
+    </span>
+  </div>
+
+  @if (!lector.lector_conectado) {
+    <div class="card-base p-5 flex items-center gap-3">
+      <span class="material-symbols-outlined text-warning-text" aria-hidden="true">usb_off</span>
+      <p class="text-sm text-on-surface-variant">
+        El programa del lector está abierto pero no encuentra el aparato. Revisa el cable USB;
+        mientras tanto, registra los ingresos por cédula aquí abajo.
+      </p>
+    </div>
+  } @else if (ultimo(); as ingreso) {
+    <!-- Grande y con color: se lee de un vistazo desde el otro lado del
+         mostrador, que es donde está quien atiende cuando alguien entra. -->
+    <div class="card-base p-5 sm:p-6 flex items-center gap-4 border-l-4"
+         [class.border-l-success-text]="ingreso.paso"
+         [class.border-l-danger-text]="!ingreso.paso">
+      <span class="material-symbols-outlined text-[40px] shrink-0"
+            [class.text-success-text]="ingreso.paso"
+            [class.text-danger-text]="!ingreso.paso"
+            aria-hidden="true">
+        {{ ingreso.paso ? 'how_to_reg' : 'do_not_disturb_on' }}
+      </span>
+      <div class="min-w-0">
+        <p class="text-headline-md text-on-surface truncate">{{ ingreso.titulo }}</p>
+        @if (ingreso.mensaje) {
+          <p class="text-sm mt-0.5"
+             [class.text-success-text]="ingreso.paso"
+             [class.text-danger-text]="!ingreso.paso">{{ ingreso.mensaje }}</p>
+        }
+        <p class="text-xs text-on-surface-variant mt-1">{{ haceCuanto(ingreso.momento) }}</p>
+      </div>
+    </div>
+  } @else {
+    <div class="card-base p-5 flex items-center gap-3">
+      <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">fingerprint</span>
+      <p class="text-sm text-on-surface-variant">
+        Lector listo. Todavía no ha entrado nadie por huella.
+      </p>
+    </div>
+  }
+</section>
+}

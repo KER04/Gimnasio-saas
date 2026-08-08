@@ -139,14 +139,28 @@ public sealed class LectorSimulado : ILectorHuella
         }
     }
 
-    /// <summary>Reconoce por igualdad exacta: basta para probar el flujo.</summary>
+    /// <summary>
+    /// Reconoce una captura contra lo cargado.
+    ///
+    /// <para>
+    /// Acepta dos formas de coincidir, y la segunda es la que importa: lo
+    /// guardado no es la captura sino la plantilla de REGISTRO, que sale de
+    /// fundir tres muestras (aquí, el resumen SHA-256 de una de ellas). Sin
+    /// esa segunda comparación, el simulado nunca reconocería a quien él
+    /// mismo acaba de enrolar, y el bucle de la puerta —lo que de verdad
+    /// interesa probar sin aparato— no se podría recorrer nunca.
+    /// </para>
+    /// </summary>
     public Identificacion? Identificar(byte[] plantilla)
     {
+        var comoRegistro = SHA256.HashData(plantilla);
+
         lock (_cerrojo)
         {
             foreach (var (id, guardada) in _indice)
             {
-                if (guardada.AsSpan().SequenceEqual(plantilla))
+                if (guardada.AsSpan().SequenceEqual(plantilla) ||
+                    guardada.AsSpan().SequenceEqual(comoRegistro))
                 {
                     return new Identificacion(id, 90);
                 }

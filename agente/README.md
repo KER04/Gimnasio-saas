@@ -242,6 +242,59 @@ solo, así que la barra de las tres muestras se completa y la huella queda
 guardada. Es exactamente el mismo camino que con el aparato de verdad: lo
 único distinto es de dónde salen los bytes.
 
+## Probarlo contra PRODUCCIÓN
+
+Producción es otra base de datos: **el token de desarrollo no sirve allí**, y
+los clientes, las sedes y los gimnasios son otros. Hay que registrar un lector
+nuevo.
+
+Antes de empezar, tres cosas tienen que estar hechas en el servidor:
+
+1. **El código de biometría desplegado.** Si `/api/biometria/sincronizar/`
+   responde 404, todavía no está subido y no hay nada que probar.
+2. **`BIOMETRIA_KEY` en las variables de entorno.** Sin ella los endpoints
+   responden 503 diciéndolo. Se genera con:
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+   Si la cambias después, **hay que reenrolar a todo el mundo**: las
+   plantillas viejas dejan de descifrarse.
+3. **La dirección del frontend en `DJANGO_CORS_ALLOWED_ORIGINS`**, para que la
+   pantalla de enrolamiento pueda hablar con la API.
+
+Luego, en el agente, ten **dos archivos** y elige con `--config`:
+
+```
+config.json       -> producción   (el que arranca con Windows)
+config.dev.json   -> tu servidor local
+```
+
+```bash
+AgenteLector.exe                            # producción
+AgenteLector.exe --config config.dev.json   # local
+```
+
+Existen separados por una razón concreta: con un solo archivo que se edita a
+mano, tarde o temprano se prueba contra producción sin querer — o peor, se
+mandan a producción las huellas de prueba, que son datos biométricos de
+verdad de personas de verdad.
+
+El de producción queda así:
+
+```json
+{
+  "Agente": {
+    "UrlServidor": "https://gimnasio-saas-production.up.railway.app",
+    "TokenLector": "la-clave-del-lector-registrado-EN-PRODUCCIÓN",
+    "OrigenesPermitidos": ["https://gimnasio-saas-production.up.railway.app"],
+    "VigilarPuerta": true
+  }
+}
+```
+
+Para comprobar que llegó bien, mira la consola al arrancar: tiene que decir el
+nombre de la sede de producción y cuántas huellas bajó.
+
 ## Probarlo CON el lector
 
 Lo mismo, pero:

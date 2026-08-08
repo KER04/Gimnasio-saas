@@ -154,7 +154,7 @@ public sealed class BuclePuerta : BackgroundService
         var momento = DateTimeOffset.Now;
         var calidad = Math.Clamp(puntuacion, 0, 100);
 
-        var resultado = await _api.ReportarEntradaAsync(socio.ClienteId, calidad, momento, ct);
+        var resultado = await _api.ReportarEntradaAsync(socio.ClienteId, calidad, momento, desdeLaCola: false, ct);
 
         Ultimo = resultado switch
         {

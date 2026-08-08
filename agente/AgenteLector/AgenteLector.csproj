@@ -33,6 +33,8 @@
   <ItemGroup>
     <Content Include="config.example.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="config.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config.json')" />
+    <!-- El de desarrollo, que se elige con la opción config al arrancar. -->
+    <Content Include="config.dev.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config.dev.json')" />
   </ItemGroup>
 
   <ItemGroup>
