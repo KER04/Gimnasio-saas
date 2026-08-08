@@ -163,11 +163,13 @@
       }
 
       <!-- Días -->
-      <div class="flex flex-col gap-4 border-t border-outline-variant pt-4">
+      <!-- Los días en dos columnas: una rutina de cuatro días cabe de un
+           vistazo en vez de obligar a recorrer la pantalla entera. -->
+      <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
         @for (dia of dias(); track $index; let iDia = $index) {
-          <div class="rounded-xl border border-outline-variant overflow-hidden">
+          <div class="rounded-xl bg-secondary-container/40 p-3.5 flex flex-col gap-2.5">
             <!-- Cabecera del día -->
-            <div class="flex flex-wrap items-center gap-2 bg-surface-container-low px-3 py-2.5">
+            <div class="flex flex-wrap items-center gap-2 px-1">
               <span class="flex items-center justify-center size-8 shrink-0 rounded-full bg-primary text-on-primary text-sm font-semibold">
                 {{ dia.numero }}
               </span>
@@ -189,15 +191,15 @@
             </div>
 
             <!-- Ejercicios del día -->
-            <div class="p-3 flex flex-col gap-2">
+            <div class="flex flex-col gap-2">
               @if (dia.ejercicios.length === 0) {
-                <p class="text-sm text-on-surface-variant py-2 text-center">
+                <p class="rounded-lg bg-surface-container-lowest/60 py-4 text-center text-sm text-on-surface-variant">
                   Este día todavía no tiene ejercicios.
                 </p>
               }
 
               @for (ej of dia.ejercicios; track $index; let iEj = $index) {
-                <div class="rounded-[10px] border border-outline-variant p-3 flex flex-col gap-3">
+                <div class="rounded-lg bg-surface-container-lowest p-3 flex flex-col gap-3">
                   <!-- Nombre y orden -->
                   <div class="flex items-start gap-2">
                     <span class="flex items-center justify-center size-6 shrink-0 rounded-full bg-surface-container-highest text-xs font-semibold text-on-surface-variant mt-0.5">
@@ -290,8 +292,10 @@
                 </div>
               }
 
+              <!-- Fondo transparente y borde discontinuo: es un hueco donde
+                   añadir algo, no un campo de la ficha. -->
               <select
-                class="field-input"
+                class="field-input border-dashed bg-transparent text-primary"
                 aria-label="Añadir ejercicio a este día"
                 [value]="''"
                 (change)="agregarEjercicio(iDia, +$any($event.target).value); $any($event.target).value = ''"
@@ -312,11 +316,14 @@
           </div>
         }
 
-        <button type="button" class="btn-secondary self-start" (click)="agregarDia()">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
-          Añadir día
-        </button>
       </div>
+
+      <!-- Fuera de la rejilla y centrado: añade un día MÁS, no pertenece a
+           ninguna de las dos columnas. -->
+      <button type="button" class="btn-secondary self-center" (click)="agregarDia()">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+        Añadir día
+      </button>
 
       <div class="flex flex-wrap gap-2 border-t border-outline-variant pt-4">
         <button type="button" class="btn-primary" [disabled]="guardandoRutina()"
