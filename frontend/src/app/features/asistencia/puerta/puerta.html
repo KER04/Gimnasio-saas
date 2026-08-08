@@ -1,61 +1,57 @@
-<!-- Sin agente en este equipo no hay puerta que enseñar. No es un error: la
-     mayoría de los equipos no tienen lector. -->
+<!-- Una sola banda, sin encabezado propio ni tarjeta aparte: antes eran tres
+     líneas (el rótulo "PUERTA", el borde de la tarjeta y el separador) para
+     decir algo que cabe en una. El tono la distingue del resto sin necesidad
+     de contornos. -->
 @if (comprobado() && estado(); as lector) {
-<section class="flex flex-col gap-2">
-  <div class="flex items-center justify-between gap-3 px-1">
-    <h2 class="text-label-sm uppercase tracking-wider text-on-surface-variant">Puerta</h2>
-    <span class="text-xs text-on-surface-variant">
-      @if (lector.lector_conectado) {
-        {{ lector.huellas_cargadas }} huellas cargadas
-      } @else {
-        Lector desconectado
-      }
-      @if (lector.entradas_pendientes > 0) {
-        · {{ lector.entradas_pendientes }} sin reportar
-      }
-    </span>
-  </div>
-
   @if (!lector.lector_conectado) {
-    <div class="card-base p-5 flex items-center gap-3">
+    <div class="rounded-xl bg-warning-bg px-4 py-3 flex flex-wrap items-center gap-3">
       <span class="material-symbols-outlined text-warning-text" aria-hidden="true">usb_off</span>
-      <p class="text-sm text-on-surface-variant">
+      <p class="flex-1 min-w-0 text-sm text-warning-text">
         El programa del lector está abierto pero no encuentra el aparato. Revisa el cable USB;
         mientras tanto, registra los ingresos por cédula aquí abajo.
       </p>
     </div>
   } @else if (ultimo(); as ingreso) {
-    <!-- Grande y con color: se lee de un vistazo desde el otro lado del
-         mostrador, que es donde está quien atiende cuando alguien entra. -->
-    <div class="card-base p-5 sm:p-6 flex items-center gap-4 border-l-4"
-         [class.border-l-success-text]="ingreso.paso"
-         [class.border-l-danger-text]="!ingreso.paso">
-      <span class="material-symbols-outlined text-[40px] shrink-0"
+    <!-- Con alguien en la puerta la banda toma el color del resultado: se lee
+         desde el otro lado del mostrador sin acercarse. -->
+    <div class="rounded-xl px-4 py-3.5 flex items-center gap-3.5"
+         [class.bg-success-bg]="ingreso.paso"
+         [class.bg-danger-bg]="!ingreso.paso">
+      <span class="material-symbols-outlined text-[32px] shrink-0"
             [class.text-success-text]="ingreso.paso"
             [class.text-danger-text]="!ingreso.paso"
             aria-hidden="true">
         {{ ingreso.paso ? 'how_to_reg' : 'do_not_disturb_on' }}
       </span>
-      <div class="min-w-0">
-        <p class="text-headline-md text-on-surface truncate">{{ ingreso.titulo }}</p>
+      <div class="min-w-0 flex-1">
+        <p class="text-headline-md truncate"
+           [class.text-success-text]="ingreso.paso"
+           [class.text-danger-text]="!ingreso.paso">{{ ingreso.titulo }}</p>
         @if (ingreso.mensaje) {
-          <p class="text-sm mt-0.5"
+          <p class="text-sm mt-0.5 line-clamp-2"
              [class.text-success-text]="ingreso.paso"
              [class.text-danger-text]="!ingreso.paso">{{ ingreso.mensaje }}</p>
         }
-        <p class="text-xs text-on-surface-variant mt-1">{{ haceCuanto(ingreso.momento) }}</p>
       </div>
+      <span class="shrink-0 text-xs"
+            [class.text-success-text]="ingreso.paso"
+            [class.text-danger-text]="!ingreso.paso">{{ haceCuanto(ingreso.momento) }}</span>
     </div>
   } @else {
-    <!-- También es lo que se ve cuando el último ingreso caduca, así que el
-         texto no puede decir "todavía no ha entrado nadie": puede haber
-         entrado media docena hace un rato. -->
-    <div class="card-base p-5 flex items-center gap-3">
-      <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">fingerprint</span>
-      <p class="text-sm text-on-surface-variant">
+    <!-- En reposo. También es lo que se ve cuando el último ingreso caduca,
+         así que el texto no puede decir "todavía no ha entrado nadie": puede
+         haber entrado media docena hace un rato. -->
+    <div class="rounded-xl bg-secondary-container/40 px-4 py-3 flex flex-wrap items-center gap-3">
+      <span class="material-symbols-outlined text-primary" aria-hidden="true">fingerprint</span>
+      <p class="flex-1 min-w-0 text-sm text-on-surface">
         Lector listo, esperando a que alguien ponga el dedo.
       </p>
+      <span class="text-xs text-on-surface-variant">
+        {{ lector.huellas_cargadas }} huellas cargadas
+        @if (lector.entradas_pendientes > 0) {
+          · {{ lector.entradas_pendientes }} sin reportar
+        }
+      </span>
     </div>
   }
-</section>
 }

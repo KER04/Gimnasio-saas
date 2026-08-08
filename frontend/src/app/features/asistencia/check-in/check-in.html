@@ -216,17 +216,20 @@
           </div>
         } @else {
           <div class="card-base overflow-hidden">
-            <!-- Tono neutro, como el resto de cabeceras de sección: el morado
-                 se reserva al banner de la pantalla. -->
-            <p class="bg-surface-container-highest px-4 py-2.5 text-xs text-on-surface-variant">
+            <!-- Lavanda suave en vez del gris: da un tono a la pantalla sin
+                 competir con el morado del banner. -->
+            <p class="bg-secondary-container/40 px-4 py-2.5 text-xs text-on-surface-variant">
               Mostrando {{ clientes().length }} de {{ totalClientes() }} · pulsa un cliente para comprobar su acceso
             </p>
-            <ul class="divide-y divide-outline-variant">
+            <!-- Sin líneas entre filas: las separa el espacio, y el color al
+                 pasar por encima dice cuál se va a pulsar. Una raya por cliente
+                 convertía la lista en una rejilla. -->
+            <ul class="p-2 flex flex-col gap-1">
               @for (c of clientes(); track c.id) {
                 <li>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-container-low"
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-secondary-container/30"
                     (click)="seleccionar(c)"
                   >
                     <span
@@ -486,7 +489,11 @@
     <!-- ===================== HISTORIAL ===================== -->
     @if (puedeVerHistorial()) {
       <div class="card-base overflow-hidden xl:sticky xl:top-4">
-        <div class="border-b border-outline-variant px-4 py-3">
+        <!-- Mismo lavanda que la cabecera del listado, y sin línea debajo: el
+             tono ya separa la cabecera de las filas. -->
+        <div class="bg-secondary-container/40 px-4 py-3 flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant"
+                aria-hidden="true">history</span>
           <p class="text-sm font-semibold text-on-surface">Últimos ingresos</p>
         </div>
 
@@ -495,9 +502,10 @@
         } @else if (historial().length === 0) {
           <p class="px-4 py-6 text-center text-sm text-on-surface-variant">Todavía no hay ingresos registrados.</p>
         } @else {
-          <ul class="max-h-[32rem] overflow-y-auto">
+          <!-- Sin líneas: separan el espacio y el fondo alterno de cada fila. -->
+          <ul class="max-h-[32rem] overflow-y-auto p-2 flex flex-col gap-1">
             @for (a of historial(); track a.id) {
-              <li class="border-b border-outline-variant last:border-b-0 px-4 py-3">
+              <li class="rounded-lg px-3 py-2.5 odd:bg-surface-container-low">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <p class="truncate text-sm font-medium text-on-surface">

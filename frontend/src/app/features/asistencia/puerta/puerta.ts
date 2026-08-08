@@ -5,13 +5,13 @@ import { PuertaService } from '../../../core/services/puerta.service';
 /**
  * Cuánto se queda en pantalla el último ingreso.
  *
- * Dos minutos: lo que dura el momento en el que a alguien del mostrador
+ * Un minuto: lo que dura el momento en el que a alguien del mostrador
  * todavía le sirve saber quién acaba de entrar —o quién se quedó fuera y por
  * qué, para atenderlo cuando se acerque—. Pasado eso deja de ser información
  * y pasa a ser un cartel viejo ocupando la parte de arriba de la pantalla,
  * con un "hace 7 min" que ya no le importa a nadie.
  */
-const VIGENCIA_MS = 2 * 60 * 1000;
+const VIGENCIA_MS = 1 * 60 * 1000;
 
 /** Cada cuánto se comprueba si el aviso ya caducó. */
 const RITMO_CADUCIDAD_MS = 10_000;
