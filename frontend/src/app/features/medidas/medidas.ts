@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -14,6 +13,8 @@ import {
   MEDIDAS,
   Medida,
 } from '../../core/models/entrenamiento.model';
+import { DialogoService } from '../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -35,6 +36,7 @@ type ErroresDeCampo = Record<string, string | string[]>;
 })
 export class Medidas {
   private readonly servicio = inject(EntrenamientoService);
+  private readonly dialogo = inject(DialogoService);
   private readonly clientesService = inject(ClientesService);
   private readonly fb = inject(FormBuilder);
 
@@ -188,8 +190,13 @@ export class Medidas {
     });
   }
 
-  protected cerrarProceso(ficha: FichaMedidas): void {
-    if (!confirm(`¿Cerrar el proceso de ${ficha.cliente_nombre}? Los controles se conservan y podrá empezar uno nuevo.`)) {
+  protected async cerrarProceso(ficha: FichaMedidas): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Cerrar el proceso de ${ficha.cliente_nombre}?`,
+      mensaje: 'Los controles se conservan y podrá empezar uno nuevo.',
+      confirmar: 'Cerrar proceso',
+    });
+    if (!seguro) {
       return;
     }
     this.servicio.cerrarFicha(ficha.id).subscribe({
@@ -254,11 +261,7 @@ export class Medidas {
   }
 
   private procesarError(error: unknown, porDefecto: string): void {
-    if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-      this.erroresCampo.set(error.error as ErroresDeCampo);
-      return;
-    }
-    this.error.set(porDefecto);
+    aplicarErrores(error, this.erroresCampo, this.error, porDefecto);
   }
 
   protected erroresDe(campo: string): string[] {

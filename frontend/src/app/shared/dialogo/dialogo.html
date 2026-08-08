@@ -1,0 +1,48 @@
+@if (peticion(); as p) {
+<!-- La capa oscura también cancela al pulsarla: es lo que espera todo el
+     mundo, y cancelar nunca destruye nada. -->
+<div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40"
+     (click)="cancelar()">
+  <div class="w-[min(28rem,100%)] rounded-xl bg-surface-container-lowest shadow-xl p-5 sm:p-6
+              flex flex-col gap-4"
+       role="dialog" aria-modal="true" aria-labelledby="dialogo-titulo"
+       (click)="$event.stopPropagation()">
+
+    <div class="flex items-start gap-3.5">
+      <span class="flex items-center justify-center size-10 shrink-0 rounded-lg"
+            [class.bg-danger-bg]="p.peligro"
+            [class.text-danger-text]="p.peligro"
+            [class.bg-primary-container]="!p.peligro"
+            [class.text-on-primary-container]="!p.peligro"
+            aria-hidden="true">
+        <span class="material-symbols-outlined">
+          {{ p.peligro ? 'warning' : (p.cancelar ? 'help' : 'info') }}
+        </span>
+      </span>
+
+      <div class="min-w-0 flex-1">
+        <h2 id="dialogo-titulo" class="text-headline-md text-on-surface">{{ p.titulo }}</h2>
+        @if (p.mensaje) {
+          <p class="text-sm text-on-surface-variant mt-1.5">{{ p.mensaje }}</p>
+        }
+      </div>
+    </div>
+
+    <!-- La acción a la derecha y cancelar a su izquierda, como en el resto de
+         la aplicación. En móvil se apilan al revés para que el pulgar caiga
+         primero en cancelar. -->
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+      @if (p.cancelar; as textoCancelar) {
+        <button type="button" class="btn-secondary w-full sm:w-auto" (click)="cancelar()">
+          {{ textoCancelar }}
+        </button>
+      }
+      <button #botonPrincipal type="button"
+              [class]="p.peligro ? 'btn-danger w-full sm:w-auto' : 'btn-primary w-full sm:w-auto'"
+              (click)="aceptar()">
+        {{ p.confirmar }}
+      </button>
+    </div>
+  </div>
+</div>
+}

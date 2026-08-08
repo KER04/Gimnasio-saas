@@ -10,6 +10,8 @@ import { Plan, PlanFormulario, TipoPlan } from '../../../core/models/plan.model'
 import { SedeOrganizacion } from '../../../core/models/sede.model';
 import { formatearMonto, normalizarPrecio, precioValido } from '../../../core/utils/precio.util';
 import { FiltroEstado, FiltroEstadoControl } from '../../../shared/filtro-estado/filtro-estado';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 /** Errores de campo tal como los devuelve DRF: `{"campo": "texto" | ["texto", ...]}`. */
 type ErroresDeCampo = Record<string, string | string[]>;
@@ -36,6 +38,7 @@ const ETIQUETAS_TIPO_PLAN: Record<TipoPlan, string> = {
 })
 export class PlanesListado {
   private readonly fb = inject(FormBuilder);
+  private readonly dialogo = inject(DialogoService);
   private readonly planesService = inject(PlanesService);
   private readonly sedesService = inject(SedesService);
   private readonly authService = inject(AuthService);
@@ -250,14 +253,18 @@ export class PlanesListado {
     });
   }
 
-  protected darDeBaja(plan: Plan): void {
+  protected async darDeBaja(plan: Plan): Promise<void> {
     if (this.eliminandoId() !== null) {
       return;
     }
-    const confirmado = confirm(
-      `¿Dar de baja el plan "${plan.nombre}"? Dejará de estar disponible para la venta; ` +
-        'las membresías ya vendidas no se ven afectadas.',
-    );
+    const confirmado = await this.dialogo.confirmar({
+      titulo: `¿Dar de baja el plan "${plan.nombre}"?`,
+      mensaje:
+        'Dejará de estar disponible para la venta; las membresías ya vendidas no se ven ' +
+        'afectadas.',
+      confirmar: 'Dar de baja',
+      peligro: true,
+    });
     if (!confirmado) {
       return;
     }
@@ -309,18 +316,7 @@ export class PlanesListado {
   }
 
   private manejarError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.status === 400 && error.error) {
-      const cuerpo = error.error as Record<string, unknown>;
-      if (cuerpo['detail']) {
-        this.error.set(String(cuerpo['detail']));
-        return;
-      }
-      // Diccionario de errores por campo (p. ej. nombre duplicado): se
-      // muestran tal cual, en español, debajo de cada campo.
-      this.erroresCampo.set(cuerpo as ErroresDeCampo);
-      return;
-    }
-    this.error.set(this.mensajeDeError(error));
+    aplicarErrores(error, this.erroresCampo, this.error, this.mensajeDeError(error));
   }
 
   private mensajeDeError(error: unknown): string {

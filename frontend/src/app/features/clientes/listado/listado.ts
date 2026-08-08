@@ -16,6 +16,7 @@ import {
   OPCIONES_ELIMINADOS,
 } from '../../../core/models/cliente.model';
 import { Plan } from '../../../core/models/plan.model';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
 
 /** Opciones del selector "Estado" (valor vacío = todos, sin filtrar). */
 const OPCIONES_ESTADO: { valor: EstadoFiltroCliente | ''; etiqueta: string }[] = [
@@ -40,6 +41,7 @@ const OPCIONES_ESTADO: { valor: EstadoFiltroCliente | ''; etiqueta: string }[] =
 })
 export class ClientesListado {
   private readonly clientesService = inject(ClientesService);
+  private readonly dialogo = inject(DialogoService);
   private readonly planesService = inject(PlanesService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -215,12 +217,17 @@ export class ClientesListado {
     this.router.navigate(['/clientes', cliente.id, 'editar']);
   }
 
-  protected eliminar(cliente: ClienteResumen, evento: Event): void {
+  protected async eliminar(cliente: ClienteResumen, evento: Event): Promise<void> {
     evento.stopPropagation();
     if (this.eliminandoId() !== null) {
       return;
     }
-    const confirmado = confirm(`¿Eliminar a "${cliente.nombre}"? Su histórico de compras se conserva.`);
+    const confirmado = await this.dialogo.confirmar({
+      titulo: `¿Eliminar a "${cliente.nombre}"?`,
+      mensaje: 'Su histórico de compras se conserva.',
+      confirmar: 'Eliminar',
+      peligro: true,
+    });
     if (!confirmado) {
       return;
     }

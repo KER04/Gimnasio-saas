@@ -13,6 +13,8 @@ import {
   UsuarioConPassword,
   UsuarioGimnasio,
 } from '../../core/models/usuario.model';
+import { DialogoService } from '../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -31,6 +33,7 @@ type ErroresDeCampo = Record<string, string | string[]>;
 })
 export class UsuariosGestion {
   private readonly usuariosService = inject(UsuariosService);
+  private readonly dialogo = inject(DialogoService);
   private readonly sedesService = inject(SedesService);
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
@@ -213,16 +216,7 @@ export class UsuariosGestion {
 
   private fallo(error: unknown): void {
     this.guardando.set(false);
-    if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-      const cuerpo = error.error as Record<string, unknown>;
-      if (typeof cuerpo['detail'] === 'string') {
-        this.error.set(cuerpo['detail']);
-        return;
-      }
-      this.erroresCampo.set(cuerpo as ErroresDeCampo);
-      return;
-    }
-    this.error.set('No se pudo guardar.');
+    aplicarErrores(error, this.erroresCampo, this.error);
   }
 
   protected erroresDe(campo: string): string[] {
@@ -235,8 +229,14 @@ export class UsuariosGestion {
 
   // --- Acciones sobre la fila ------------------------------------------
 
-  protected desactivar(usuario: UsuarioGimnasio): void {
-    if (!confirm(`¿Quitarle el acceso a ${usuario.nombre}? Sus ventas y cobros anteriores se conservan intactos.`)) {
+  protected async desactivar(usuario: UsuarioGimnasio): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Quitarle el acceso a ${usuario.nombre}?`,
+      mensaje: 'Sus ventas y cobros anteriores se conservan intactos.',
+      confirmar: 'Quitar acceso',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.ejecutar(usuario, this.usuariosService.desactivar(usuario.id));
@@ -246,8 +246,14 @@ export class UsuariosGestion {
     this.ejecutar(usuario, this.usuariosService.activar(usuario.id));
   }
 
-  protected restablecer(usuario: UsuarioGimnasio): void {
-    if (!confirm(`¿Generar una contraseña nueva para ${usuario.nombre}? La actual dejará de servir y se cerrarán sus sesiones abiertas.`)) {
+  protected async restablecer(usuario: UsuarioGimnasio): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Generar una contraseña nueva para ${usuario.nombre}?`,
+      mensaje: 'La actual dejará de servir y se cerrarán sus sesiones abiertas.',
+      confirmar: 'Generar contraseña',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.ocupadoId.set(usuario.id);

@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { PlataformaService } from '../../../core/services/plataforma.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -70,16 +70,7 @@ export class PlataformaCuenta {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-          const cuerpo = error.error as Record<string, unknown>;
-          if (typeof cuerpo['detail'] === 'string') {
-            this.error.set(cuerpo['detail']);
-            return;
-          }
-          this.erroresCampo.set(cuerpo as ErroresDeCampo);
-          return;
-        }
-        this.error.set('No se pudo cambiar la contraseña.');
+        aplicarErrores(error, this.erroresCampo, this.error, 'No se pudo cambiar la contraseña.');
       },
     });
   }

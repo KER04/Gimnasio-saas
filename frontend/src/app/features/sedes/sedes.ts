@@ -7,6 +7,8 @@ import {
   SedesAdminService,
 } from '../../core/services/sedes-admin.service';
 import { FiltroEstado, FiltroEstadoControl } from '../../shared/filtro-estado/filtro-estado';
+import { DialogoService } from '../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -24,6 +26,7 @@ type ErroresDeCampo = Record<string, string | string[]>;
 })
 export class SedesGestion {
   private readonly sedesService = inject(SedesAdminService);
+  private readonly dialogo = inject(DialogoService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly sedes = signal<SedeAdmin[]>([]);
@@ -138,17 +141,20 @@ export class SedesGestion {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-          this.erroresCampo.set(error.error as ErroresDeCampo);
-        } else {
-          this.error.set('No se pudo guardar la sede.');
-        }
+        aplicarErrores(error, this.erroresCampo, this.error, 'No se pudo guardar la sede.');
       },
     });
   }
 
-  protected cerrar(sede: SedeAdmin): void {
-    if (!confirm(`¿Cerrar la sede "${sede.nombre}"? Dejará de poder venderse allí. Sus ventas, gastos y existencias se conservan.`)) {
+  protected async cerrar(sede: SedeAdmin): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Cerrar la sede "${sede.nombre}"?`,
+      mensaje:
+        'Dejará de poder venderse allí. Sus ventas, gastos y existencias se conservan.',
+      confirmar: 'Cerrar sede',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
 

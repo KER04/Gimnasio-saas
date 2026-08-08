@@ -10,6 +10,8 @@ import { ClientesService } from '../../../core/services/clientes.service';
 import { LectorLocalService } from '../../../core/services/lector-local.service';
 import { CapturaHuella, HuellaCapturada } from '../../../shared/captura-huella/captura-huella';
 import { primerMensajeDeError } from '../../../core/utils/errores.util';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 import { SedesService } from '../../../core/services/sedes.service';
 import { PlanesService } from '../../../core/services/planes.service';
 import { Cliente, Sexo } from '../../../core/models/cliente.model';
@@ -56,10 +58,9 @@ function hoyISO(): string {
  * Si el paso 1 falla, no se sigue: se muestra el error y el cliente no
  * llegó a crearse. Si el paso 1 tuvo éxito y el paso 2 falla, el cliente YA
  * EXISTE -- ocultarlo llevaría a un alta duplicada -- así que se avisa con
- * un mensaje explícito (bloqueante, `alert()`: no hay ficha a la que
- * añadirle un banner sin tocar `features/clientes/ficha`, fuera de alcance)
- * y se navega igual a la ficha del cliente, donde puede vendérsele el plan
- * más tarde.
+ * un diálogo que hay que cerrar (`DialogoService`, no un aviso en esta
+ * pantalla: acto seguido se navega y nadie llegaría a leerlo) y se navega
+ * igual a la ficha del cliente, donde puede vendérsele el plan más tarde.
  */
 @Component({
   selector: 'app-clientes-formulario',
@@ -70,6 +71,7 @@ export class ClientesFormulario {
   private readonly fb = inject(FormBuilder);
   private readonly clientesService = inject(ClientesService);
   private readonly biometria = inject(BiometriaService);
+  private readonly dialogo = inject(DialogoService);
   private readonly lectorLocal = inject(LectorLocalService);
   private readonly sedesService = inject(SedesService);
   private readonly planesService = inject(PlanesService);
@@ -417,19 +419,18 @@ export class ClientesFormulario {
           this.lectorLocal.sincronizar().subscribe();
           continuar();
         },
-        error: (error: unknown) => {
+        error: async (error: unknown) => {
           const motivo =
             error instanceof HttpErrorResponse ? primerMensajeDeError(error.error) : null;
-          // `alert` y no un aviso en pantalla, igual que el fallo de la venta
-          // del plan aquí al lado: acto seguido se navega a la ficha, así que
-          // cualquier mensaje puesto en ESTA pantalla se perdería sin que
-          // nadie lo leyera. Esto hay que leerlo: el cliente quedó creado y
-          // creyendo que tiene la huella puesta.
-          alert(
-            `Se creó el cliente, pero no se pudo guardar su huella${
-              motivo ? `: ${motivo}` : ''
-            }. Puedes tomarla desde su ficha.`,
-          );
+          // Un diálogo que hay que cerrar, y no un aviso en esta pantalla:
+          // acto seguido se navega a la ficha, así que cualquier mensaje
+          // puesto aquí se perdería sin que nadie lo leyera. Y esto hay que
+          // leerlo: el cliente quedó creado y el operario se va creyendo que
+          // tiene su huella puesta.
+          await this.dialogo.avisar({
+            titulo: 'El cliente se creó, pero sin su huella',
+            mensaje: `${motivo ?? 'No se pudo guardar la huella'}. Puedes tomarla desde su ficha.`,
+          });
           continuar();
         },
       });
@@ -463,64 +464,25 @@ export class ClientesFormulario {
         this.enviando.set(false);
         this.router.navigate(['/clientes', cliente.id]);
       },
-      error: () => {
+      error: async () => {
         this.enviando.set(false);
         // El cliente ya se creó: no ocultarlo, avisar y seguir a su ficha
         // (ahí se le puede vender el plan más tarde). Ver docstring de clase.
-        alert(
-          'Se creó el cliente, pero no se pudo registrar el pago del plan. ' +
-            'Puedes venderle el plan desde su ficha.',
-        );
+        await this.dialogo.avisar({
+          titulo: 'El cliente se creó, pero sin el plan',
+          mensaje:
+            'No se pudo registrar el pago del plan. Puedes venderle el plan desde su ficha.',
+        });
         this.router.navigate(['/clientes', cliente.id]);
       },
     });
   }
 
   private manejarError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.status === 400 && error.error) {
-      const cuerpo = error.error as Record<string, unknown>;
-      if (cuerpo['detail']) {
-        this.errorGeneral.set(String(cuerpo['detail']));
-        return;
-      }
-      // Diccionario de errores por campo (p. ej. cédula duplicada): se
-      // muestran tal cual, en español, debajo de cada campo.
-      this.erroresCampo.set(cuerpo as ErroresDeCampo);
-
-      // Y TAMBIÉN arriba del botón, además de llevar la vista al campo.
-      //
-      // Sin esto el aviso quedaba solo bajo su campo —la cédula está en lo
-      // alto de un formulario de dos columnas— mientras quien pulsa Guardar
-      // está mirando el final de la página. El efecto era el peor posible:
-      // se pulsa, no pasa nada visible y parece que la aplicación se traga
-      // el cliente en silencio. Pasó de verdad con una cédula repetida.
-      const [campo, valor] = Object.entries(cuerpo)[0] ?? [];
-      const mensaje = Array.isArray(valor) ? valor[0] : valor;
-      if (mensaje) {
-        this.errorGeneral.set(String(mensaje));
-      }
-      if (campo) {
-        this.llevarLaVistaAlCampo(campo);
-      }
-      return;
-    }
-    this.errorGeneral.set(this.mensajeGeneral(error));
-  }
-
-  /**
-   * Sube al campo que el servidor rechazó y lo enfoca.
-   *
-   * Los `id` del formulario coinciden con los nombres de los campos del API
-   * (`cedula`, `telefono`…), así que basta buscarlos. Si alguno no cuadra no
-   * pasa nada: el aviso de arriba del botón ya dice qué falla.
-   */
-  private llevarLaVistaAlCampo(campo: string): void {
-    const elemento = document.getElementById(campo);
-    if (!elemento) {
-      return;
-    }
-    elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    elemento.focus({ preventScroll: true });
+    // Reparte los mensajes por campo, pone el primero junto al botón y sube
+    // al campo rechazado. Lo mismo que hacen el resto de formularios: ver el
+    // comentario de `aplicarErrores` sobre por qué el resumen hace falta.
+    aplicarErrores(error, this.erroresCampo, this.errorGeneral, this.mensajeGeneral(error));
   }
 
   private mensajeGeneral(error: unknown): string {

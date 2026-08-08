@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -18,6 +17,8 @@ import {
   RutinaDia,
   RutinaEjercicio,
 } from '../../core/models/entrenamiento.model';
+import { DialogoService } from '../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 type Pestana = 'rutinas' | 'ejercicios';
@@ -37,6 +38,7 @@ type Pestana = 'rutinas' | 'ejercicios';
 })
 export class Entrenamiento {
   private readonly servicio = inject(EntrenamientoService);
+  private readonly dialogo = inject(DialogoService);
   private readonly clientesService = inject(ClientesService);
   private readonly fb = inject(FormBuilder);
 
@@ -219,17 +221,20 @@ export class Entrenamiento {
       },
       error: (error: unknown) => {
         this.guardandoEjercicio.set(false);
-        if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-          this.erroresEjercicio.set(error.error as ErroresDeCampo);
-        } else {
-          this.error.set('No se pudo guardar el ejercicio.');
-        }
+        aplicarErrores(error, this.erroresEjercicio, this.error, 'No se pudo guardar el ejercicio.');
       },
     });
   }
 
-  protected darDeBajaEjercicio(ejercicio: Ejercicio): void {
-    if (!confirm(`¿Dar de baja "${ejercicio.nombre}"? No podrá añadirse a rutinas nuevas. Las rutinas que ya lo usan no cambian.`)) {
+  protected async darDeBajaEjercicio(ejercicio: Ejercicio): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Dar de baja "${ejercicio.nombre}"?`,
+      mensaje:
+        'No podrá añadirse a rutinas nuevas. Las rutinas que ya lo usan no cambian.',
+      confirmar: 'Dar de baja',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.ocupadoId.set(ejercicio.id);
@@ -495,17 +500,18 @@ export class Entrenamiento {
       },
       error: (error: unknown) => {
         this.guardandoRutina.set(false);
-        if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-          this.erroresRutina.set(error.error as ErroresDeCampo);
-        } else {
-          this.error.set('No se pudo guardar la rutina.');
-        }
+        aplicarErrores(error, this.erroresRutina, this.error, 'No se pudo guardar la rutina.');
       },
     });
   }
 
-  protected archivar(rutina: Rutina): void {
-    if (!confirm(`¿Archivar la rutina "${rutina.nombre}"? Se conserva como histórico de lo que ese cliente entrenó.`)) {
+  protected async archivar(rutina: Rutina): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Archivar la rutina "${rutina.nombre}"?`,
+      mensaje: 'Se conserva como histórico de lo que ese cliente entrenó.',
+      confirmar: 'Archivar',
+    });
+    if (!seguro) {
       return;
     }
     this.ocupadoId.set(rutina.id);

@@ -18,6 +18,8 @@ import {
   TenantDetalle,
   UsuarioDeGimnasio,
 } from '../../../core/models/plataforma.model';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -51,6 +53,7 @@ const ESTADOS_QUE_EXPULSAN: EstadoTenant[] = ['suspendido', 'cancelado'];
 })
 export class PlataformaFichaGimnasio {
   private readonly plataformaService = inject(PlataformaService);
+  private readonly dialogo = inject(DialogoService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -179,11 +182,7 @@ export class PlataformaFichaGimnasio {
         },
         error: (error: unknown) => {
           this.guardando.set(false);
-          if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-            this.erroresCampo.set(error.error as ErroresDeCampo);
-          } else {
-            this.error.set('No se pudo guardar.');
-          }
+          aplicarErrores(error, this.erroresCampo, this.error, 'No se pudo guardar.');
         },
       });
   }
@@ -327,12 +326,20 @@ export class PlataformaFichaGimnasio {
       });
   }
 
-  protected cancelarSuscripcion(): void {
+  protected async cancelarSuscripcion(): Promise<void> {
     const g = this.gimnasio();
     if (g === null || this.ocupadoSuscripcion()) {
       return;
     }
-    if (!confirm('¿Terminar el contrato de este gimnasio? Dejará de facturarse. Las facturas pendientes siguen pendientes, y el gimnasio sigue funcionando.')) {
+    const seguro = await this.dialogo.confirmar({
+      titulo: '¿Terminar el contrato de este gimnasio?',
+      mensaje:
+        'Dejará de facturarse. Las facturas pendientes siguen pendientes, y el gimnasio sigue ' +
+        'funcionando.',
+      confirmar: 'Terminar contrato',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
 
@@ -388,12 +395,18 @@ export class PlataformaFichaGimnasio {
     });
   }
 
-  protected anularFactura(factura: FacturaSuscripcion): void {
+  protected async anularFactura(factura: FacturaSuscripcion): Promise<void> {
     const g = this.gimnasio();
     if (g === null || this.ocupadoSuscripcion()) {
       return;
     }
-    if (!confirm(`¿Anular la factura del periodo que empieza el ${this.fecha(factura.periodo_inicio)}? No se borra: queda registrada como anulada.`)) {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Anular la factura del periodo que empieza el ${this.fecha(factura.periodo_inicio)}?`,
+      mensaje: 'No se borra: queda registrada como anulada.',
+      confirmar: 'Anular factura',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.ocupadoSuscripcion.set(true);

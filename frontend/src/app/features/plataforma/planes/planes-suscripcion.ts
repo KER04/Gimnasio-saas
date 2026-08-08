@@ -1,10 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { PlataformaService } from '../../../core/services/plataforma.service';
 import { PlanSuscripcion } from '../../../core/models/plataforma.model';
 import { normalizarPrecio, precioParaMostrar, precioValido } from '../../../core/utils/precio.util';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -22,6 +23,7 @@ type ErroresDeCampo = Record<string, string | string[]>;
 })
 export class PlataformaPlanes {
   private readonly plataformaService = inject(PlataformaService);
+  private readonly dialogo = inject(DialogoService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly puedeGestionar = this.plataformaService.esAdministrador;
@@ -141,17 +143,19 @@ export class PlataformaPlanes {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-          this.erroresCampo.set(error.error as ErroresDeCampo);
-        } else {
-          this.error.set('No se pudo guardar el plan.');
-        }
+        aplicarErrores(error, this.erroresCampo, this.error, 'No se pudo guardar el plan.');
       },
     });
   }
 
-  protected darDeBaja(plan: PlanSuscripcion): void {
-    if (!confirm(`¿Dar de baja el plan "${plan.nombre}"? Dejará de poder contratarse. Los gimnasios que ya lo tengan siguen igual.`)) {
+  protected async darDeBaja(plan: PlanSuscripcion): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Dar de baja el plan "${plan.nombre}"?`,
+      mensaje: 'Dejará de poder contratarse. Los gimnasios que ya lo tengan siguen igual.',
+      confirmar: 'Dar de baja',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.error.set(null);

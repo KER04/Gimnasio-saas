@@ -15,6 +15,8 @@ import {
 } from '../../../core/models/producto.model';
 import { formatearMonto, normalizarPrecio, precioParaMostrar, precioValido } from '../../../core/utils/precio.util';
 import { FiltroEstado, FiltroEstadoControl } from '../../../shared/filtro-estado/filtro-estado';
+import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 /** Errores de campo tal como los devuelve DRF: `{"campo": "texto" | [...]}`. */
 type ErroresDeCampo = Record<string, string | string[]>;
@@ -42,6 +44,7 @@ interface LineaCompra {
 })
 export class InventarioProductos {
   private readonly productosService = inject(ProductosService);
+  private readonly dialogo = inject(DialogoService);
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -360,11 +363,10 @@ export class InventarioProductos {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (error instanceof HttpErrorResponse && error.status === 400 && error.error) {
-          this.erroresCampo.set(error.error as ErroresDeCampo);
-          return;
-        }
-        this.error.set(this.mensajeDeError(error, 'No se pudo guardar el producto.'));
+        aplicarErrores(
+          error, this.erroresCampo, this.error,
+          this.mensajeDeError(error, 'No se pudo guardar el producto.'),
+        );
       },
     });
   }
@@ -412,11 +414,15 @@ export class InventarioProductos {
       });
   }
 
-  protected darDeBaja(producto: Producto): void {
-    const confirmado = confirm(
-      `¿Dar de baja "${producto.nombre}"? Dejará de estar disponible en el punto de venta; ` +
-        'las ventas ya registradas no se ven afectadas.',
-    );
+  protected async darDeBaja(producto: Producto): Promise<void> {
+    const confirmado = await this.dialogo.confirmar({
+      titulo: `¿Dar de baja "${producto.nombre}"?`,
+      mensaje:
+        'Dejará de estar disponible en el punto de venta; las ventas ya registradas no se ven ' +
+        'afectadas.',
+      confirmar: 'Dar de baja',
+      peligro: true,
+    });
     if (!confirmado) {
       return;
     }
@@ -669,8 +675,14 @@ export class InventarioProductos {
     });
   }
 
-  protected darDeBajaCategoria(categoria: CategoriaProducto): void {
-    if (!confirm(`¿Dar de baja la categoría "${categoria.nombre}"?`)) {
+  protected async darDeBajaCategoria(categoria: CategoriaProducto): Promise<void> {
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Dar de baja la categoría "${categoria.nombre}"?`,
+      mensaje: 'Los productos que la usan se quedan sin categoría, pero no se tocan.',
+      confirmar: 'Dar de baja',
+      peligro: true,
+    });
+    if (!seguro) {
       return;
     }
     this.errorCategoria.set(null);

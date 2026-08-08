@@ -1,10 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { PlataformaService } from '../../../core/services/plataforma.service';
 import { AccesoInicial, TenantCreado } from '../../../core/models/plataforma.model';
+import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
 
@@ -80,17 +80,7 @@ export class PlataformaNuevoGimnasio {
   }
 
   private procesarError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-      const cuerpo = error.error as Record<string, unknown>;
-      if (typeof cuerpo['detail'] === 'string') {
-        this.error.set(cuerpo['detail']);
-        return;
-      }
-      this.erroresCampo.set(cuerpo as ErroresDeCampo);
-      this.error.set('Revisa los campos marcados.');
-      return;
-    }
-    this.error.set('No se pudo crear el gimnasio.');
+    aplicarErrores(error, this.erroresCampo, this.error, 'No se pudo crear el gimnasio.');
   }
 
   protected errorDe(campo: string): string | null {

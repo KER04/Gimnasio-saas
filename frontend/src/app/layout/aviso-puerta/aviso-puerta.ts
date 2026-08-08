@@ -34,6 +34,24 @@ const DURACION_MS = 6_000;
   selector: 'app-aviso-puerta',
   imports: [],
   templateUrl: './aviso-puerta.html',
+  styles: `
+    /* La duración se declara aquí y en DURACION_MS. Si se separan, la barra
+       miente: llega al final antes o después de que el aviso se vaya. */
+    .barra-tiempo {
+      animation: agotarse 6s linear forwards;
+    }
+
+    @keyframes agotarse {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+
+    /* Quien tenga puesto "reducir movimiento" no necesita la animación; se
+       le deja la barra llena y el aviso se va igual. */
+    @media (prefers-reduced-motion: reduce) {
+      .barra-tiempo { animation: none; width: 100%; }
+    }
+  `,
 })
 export class AvisoPuerta implements OnDestroy {
   private readonly puerta = inject(PuertaService);
@@ -41,6 +59,9 @@ export class AvisoPuerta implements OnDestroy {
 
   protected readonly visible = signal(false);
   protected readonly ingreso = signal<UltimoIngreso | null>(null);
+
+  /** La usa la plantilla para recrear la barra de tiempo en cada ingreso. */
+  protected readonly novedades = this.puerta.novedades;
 
   private readonly enControlDeAcceso = toSignal(
     this.router.events.pipe(

@@ -6,7 +6,7 @@ import { BiometriaService, Lector } from '../../core/services/biometria.service'
 import { SedesService } from '../../core/services/sedes.service';
 import { SedeOrganizacion } from '../../core/models/sede.model';
 import { FiltroEstado, FiltroEstadoControl } from '../../shared/filtro-estado/filtro-estado';
-import { mensajesDeError, primerMensajeDeError } from '../../core/utils/errores.util';
+import { aplicarErrores } from '../../core/utils/errores-formulario';
 
 /**
  * Lectores de huella instalados (RF-15).
@@ -143,7 +143,7 @@ export class Lectores {
     const enEdicion = this.editando();
     const fallo = (respuesta: HttpErrorResponse) => {
       this.guardando.set(false);
-      this.aplicarErrores(respuesta);
+      this.aplicarErroresDelServidor(respuesta);
     };
     const listo = () => {
       this.guardando.set(false);
@@ -172,19 +172,8 @@ export class Lectores {
     });
   }
 
-  private aplicarErrores(respuesta: HttpErrorResponse): void {
-    const cuerpo = respuesta.error;
-    if (cuerpo && typeof cuerpo === 'object' && !Array.isArray(cuerpo)) {
-      const porCampo: Record<string, string[]> = {};
-      for (const [campo, valor] of Object.entries(cuerpo as Record<string, unknown>)) {
-        if (campo === 'detail') {
-          continue;
-        }
-        porCampo[campo] = mensajesDeError(valor);
-      }
-      this.erroresCampo.set(porCampo);
-    }
-    this.error.set(primerMensajeDeError(cuerpo) ?? 'No se pudo guardar el lector.');
+  private aplicarErroresDelServidor(respuesta: HttpErrorResponse): void {
+    aplicarErrores(respuesta, this.erroresCampo, this.error, 'No se pudo guardar el lector.');
   }
 
   // --- Token ---
