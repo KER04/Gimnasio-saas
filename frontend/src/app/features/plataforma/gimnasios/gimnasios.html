@@ -78,7 +78,7 @@
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="bg-surface-container-highest/50 text-left">
+            <tr class="bg-secondary-container/40 text-left">
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Gimnasio</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Estado</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Sedes</th>
@@ -88,9 +88,9 @@
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Actividad</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-outline-variant">
+          <tbody>
             @for (g of gimnasios(); track g.uuid_publico) {
-              <tr class="cursor-pointer hover:bg-surface-container-low" (click)="verFicha(g)">
+              <tr class="even:bg-surface-container-low cursor-pointer hover:bg-surface-container-low" (click)="verFicha(g)">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-3">
                     <span
@@ -120,9 +120,9 @@
       </div>
 
       <!-- Tarjetas por debajo de md -->
-      <div class="md:hidden flex flex-col divide-y divide-outline-variant">
+      <div class="md:hidden flex flex-col">
         @for (g of gimnasios(); track g.uuid_publico) {
-          <div class="p-4 flex flex-col gap-3" (click)="verFicha(g)">
+          <div class="even:bg-surface-container-low p-4 flex flex-col gap-3" (click)="verFicha(g)">
             <div class="flex items-start gap-3">
               <span
                 class="flex items-center justify-center size-10 rounded-full bg-primary-container text-on-primary-container font-semibold text-sm shrink-0"

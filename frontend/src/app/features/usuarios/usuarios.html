@@ -208,7 +208,7 @@
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="bg-surface-container-highest/50 text-left">
+            <tr class="bg-secondary-container/40 text-left">
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Usuario</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Rol</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Sedes</th>
@@ -217,9 +217,9 @@
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Acciones</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-outline-variant">
+          <tbody>
             @for (u of usuariosVisibles(); track u.id) {
-              <tr [class]="usuarioEditando()?.id === u.id ? 'bg-primary-container/20' : ''">
+              <tr class="even:bg-surface-container-low" [class]="usuarioEditando()?.id === u.id ? 'bg-primary-container/20' : ''">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-2.5">
                     <span class="flex items-center justify-center size-9 shrink-0 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold"
@@ -298,9 +298,9 @@
       </div>
 
       <!-- Móvil -->
-      <div class="md:hidden divide-y divide-outline-variant">
+      <div class="md:hidden">
         @for (u of usuariosVisibles(); track u.id) {
-          <div class="p-4 flex flex-col gap-3" [class.opacity-60]="!u.activo">
+          <div class="even:bg-surface-container-low p-4 flex flex-col gap-3" [class.opacity-60]="!u.activo">
             <div class="flex items-start gap-2.5">
               <span class="flex items-center justify-center size-9 shrink-0 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold"
                     aria-hidden="true">

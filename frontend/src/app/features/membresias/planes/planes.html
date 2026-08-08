@@ -46,7 +46,7 @@
           <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="bg-surface-container-highest/50 text-left">
+                <tr class="bg-secondary-container/40 text-left">
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Plan</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Precio</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Duración</th>
@@ -55,9 +55,9 @@
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (plan of planesVisibles(); track plan.id) {
-                  <tr [class]="planEditando()?.id === plan.id ? 'bg-primary-container/20' : ''">
+                  <tr class="even:bg-surface-container-low" [class]="planEditando()?.id === plan.id ? 'bg-primary-container/20' : ''">
                     <td class="px-4 py-3">
                       <div class="flex items-center gap-2.5">
                         <span
@@ -135,9 +135,9 @@
           </div>
 
           <!-- Tarjetas: por debajo de md, incluida la vista de 360px (RF-23, sin scroll horizontal). -->
-          <div class="md:hidden flex flex-col divide-y divide-outline-variant">
+          <div class="md:hidden flex flex-col">
             @for (plan of planesVisibles(); track plan.id) {
-              <div class="p-4 flex flex-col gap-3" [class]="planEditando()?.id === plan.id ? 'bg-primary-container/20' : ''">
+              <div class="even:bg-surface-container-low p-4 flex flex-col gap-3" [class]="planEditando()?.id === plan.id ? 'bg-primary-container/20' : ''">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex min-w-0 items-center gap-2.5">
                     <span

@@ -214,9 +214,9 @@
                   <th class="py-2 text-right text-label-sm uppercase tracking-wider text-on-surface-variant">Quitar</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (l of lineasCompra(); track l.producto.id) {
-                  <tr>
+                  <tr class="even:bg-surface-container-low">
                     <td class="py-2 pr-2 text-on-surface">{{ l.producto.nombre }}</td>
                     <td class="py-2 pr-2">
                       <input
@@ -380,7 +380,7 @@
     <!-- ===== Kardex ===== -->
     @if (productoKardex(); as p) {
       <div class="card-base overflow-hidden">
-        <div class="flex items-start justify-between gap-2 border-b border-outline-variant px-4 py-3">
+        <div class="flex items-start justify-between gap-2 bg-secondary-container/40 px-4 py-3">
           <div>
             <p class="text-sm font-semibold text-on-surface">Movimientos de {{ p.nombre }}</p>
             <p class="text-xs text-on-surface-variant">
@@ -397,9 +397,9 @@
         } @else if (movimientos().length === 0) {
           <p class="px-4 py-6 text-center text-sm text-on-surface-variant">Sin movimientos todavía.</p>
         } @else {
-          <ul class="divide-y divide-outline-variant max-h-96 overflow-y-auto">
+          <ul class=" max-h-96 overflow-y-auto">
             @for (m of movimientos(); track m.id) {
-              <li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <li class="even:bg-surface-container-low px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
                   <span [class]="claseTipo(m.tipo)">{{ etiquetasTipo[m.tipo] }}</span>
                   <p class="mt-1 text-xs text-on-surface-variant">
@@ -447,7 +447,7 @@
         <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-sm">
             <thead>
-              <tr class="bg-surface-container-highest/50 text-left">
+              <tr class="bg-secondary-container/40 text-left">
                 <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Producto</th>
                 <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Categoría</th>
                 <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Precio</th>
@@ -459,9 +459,9 @@
                 <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-outline-variant">
+            <tbody>
               @for (p of productosVisibles(); track p.id) {
-                <tr>
+                <tr class="even:bg-surface-container-low">
                   <td class="px-4 py-3">
                     <p class="font-medium text-on-surface">{{ p.nombre }}</p>
                     <p class="text-xs text-on-surface-variant">
@@ -517,9 +517,9 @@
         </div>
 
         <!-- Tarjetas por debajo de md (RF-23, sin scroll horizontal). -->
-        <div class="md:hidden flex flex-col divide-y divide-outline-variant">
+        <div class="md:hidden flex flex-col">
           @for (p of productosVisibles(); track p.id) {
-            <div class="p-4 flex flex-col gap-3">
+            <div class="even:bg-surface-container-low p-4 flex flex-col gap-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <p class="font-medium text-on-surface truncate">{{ p.nombre }}</p>

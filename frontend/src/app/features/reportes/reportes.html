@@ -113,7 +113,7 @@
     <!-- ===== Ganancias ===== -->
     @if (utilidad(); as u) {
       <div class="card-base overflow-hidden">
-        <div class="bg-surface-container-highest px-4 py-3">
+        <div class="bg-secondary-container/40 px-4 py-3">
           <p class="text-sm font-semibold text-on-surface">Ganancias</p>
           <!-- Decir el criterio evita la lectura errónea más cara: confundir
                utilidad con dinero en caja. -->
@@ -174,9 +174,9 @@
                   <th class="px-4 py-3 text-right text-label-sm uppercase tracking-wider text-on-surface-variant">Margen</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (p of u.detalle; track p.producto_id) {
-                  <tr>
+                  <tr class="even:bg-surface-container-low">
                     <td class="px-4 py-3 font-medium text-on-surface">{{ p.producto_nombre }}</td>
                     <td class="px-4 py-3 text-on-surface-variant">{{ cantidad(p.unidades) }}</td>
                     <td class="px-4 py-3 text-on-surface-variant">{{ dinero(p.ingresos) }}</td>
@@ -205,7 +205,7 @@
              cabeceras de tabla. El morado queda reservado al banner de la
              pantalla: si todas las secciones lo llevaran, competirían con él
              y se perdería la jerarquía. -->
-        <div class="bg-surface-container-highest px-4 py-3">
+        <div class="bg-secondary-container/40 px-4 py-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-sm font-semibold text-on-surface">Quién debe</p>
             <p class="font-display text-lg font-bold text-warning-text">{{ dinero(c.totales.saldo) }}</p>
@@ -221,9 +221,9 @@
             Nadie debe nada. Todas las ventas están cobradas.
           </p>
         } @else {
-          <ul class="divide-y divide-outline-variant">
+          <ul>
             @for (d of c.deudores; track d.cliente_id) {
-              <li class="px-4 py-3">
+              <li class="even:bg-surface-container-low px-4 py-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <p class="font-medium text-on-surface">{{ d.cliente_nombre }}</p>
                   <div class="flex items-center gap-3">
@@ -259,7 +259,7 @@
     <!-- ===== Caja por periodo ===== -->
     @if (caja(); as c) {
       <div class="card-base overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-container-highest px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-secondary-container/40 px-4 py-3">
           <div>
             <p class="text-sm font-semibold text-on-surface">Dinero recibido</p>
             <p class="text-xs text-on-surface-variant">
@@ -291,7 +291,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="bg-surface-container-highest/50 text-left">
+                <tr class="bg-secondary-container/40 text-left">
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Periodo</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Efectivo</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Transferencia</th>
@@ -299,9 +299,9 @@
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Total</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (p of c.periodos; track p.periodo) {
-                  <tr>
+                  <tr class="even:bg-surface-container-low">
                     <td class="px-4 py-3 text-on-surface">{{ etiquetaPeriodo(p.periodo) }}</td>
                     <td class="px-4 py-3 text-on-surface-variant">{{ dinero(p.efectivo) }}</td>
                     <td class="px-4 py-3 text-on-surface-variant">{{ dinero(p.transferencia) }}</td>
@@ -330,7 +330,7 @@
     <!-- ===== Productos ===== -->
     @if (productos(); as pr) {
       <div class="card-base overflow-hidden">
-        <div class="bg-surface-container-highest px-4 py-3">
+        <div class="bg-secondary-container/40 px-4 py-3">
           <p class="text-sm font-semibold text-on-surface">Productos vendidos</p>
           <p class="text-xs text-on-surface-variant">
             Importe BRUTO, antes del descuento de la venta (el descuento vive en la venta, no en la línea).
@@ -346,16 +346,16 @@
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="bg-surface-container-highest/50 text-left">
+                <tr class="bg-secondary-container/40 text-left">
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Producto</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Unidades</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Importe</th>
                   <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Quedan</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (p of pr.productos; track p.producto_id) {
-                  <tr>
+                  <tr class="even:bg-surface-container-low">
                     <td class="px-4 py-3 font-medium text-on-surface">{{ p.producto_nombre }}</td>
                     <td class="px-4 py-3 text-on-surface-variant">{{ cantidad(p.unidades) }}</td>
                     <td class="px-4 py-3 font-semibold text-primary">{{ dinero(p.importe) }}</td>

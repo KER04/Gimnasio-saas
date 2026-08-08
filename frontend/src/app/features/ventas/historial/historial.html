@@ -123,13 +123,13 @@
     </div>
   } @else {
     <div class="card-base overflow-hidden">
-      <p class="bg-surface-container-highest px-4 py-2.5 text-xs text-on-surface-variant">
+      <p class="bg-secondary-container/40 px-4 py-2.5 text-xs text-on-surface-variant">
         {{ count() }} venta(s) · pulsa una para ver el detalle
       </p>
 
-      <ul class="divide-y divide-outline-variant">
+      <ul>
         @for (v of ventas(); track v.id) {
-          <li>
+          <li class="even:bg-surface-container-low">
             <button
               type="button"
               class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-container-low"
@@ -249,7 +249,7 @@
         }
       </ul>
 
-      <div class="flex items-center justify-between gap-3 border-t border-outline-variant px-4 py-3 text-sm">
+      <div class="flex items-center justify-between gap-3 bg-secondary-container/40 px-4 py-3 text-sm">
         <span class="text-on-surface-variant">Página {{ pagina() }}</span>
         <div class="flex gap-2">
           <button type="button" class="btn-outlined" [disabled]="pagina() === 1" (click)="paginaAnterior()">

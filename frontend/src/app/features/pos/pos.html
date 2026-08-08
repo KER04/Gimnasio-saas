@@ -151,7 +151,7 @@
 
       <!-- ===================== CARRITO ===================== -->
       <div class="card-base overflow-hidden xl:sticky xl:top-4 flex flex-col">
-        <div class="flex items-center justify-between border-b border-outline-variant px-4 py-3">
+        <div class="flex items-center justify-between bg-secondary-container/40 px-4 py-3">
           <p class="text-sm font-semibold text-on-surface">Venta actual</p>
           @if (carrito().length > 0) {
             <button type="button" class="text-xs text-on-surface-variant hover:text-danger-text" (click)="vaciar()">
@@ -165,9 +165,9 @@
             Pulsa un producto o un plan para añadirlo.
           </p>
         } @else {
-          <ul class="divide-y divide-outline-variant max-h-72 overflow-y-auto">
+          <ul class=" max-h-72 overflow-y-auto">
             @for (l of carrito(); track l.tipo + l.id) {
-              <li class="px-4 py-3 flex flex-col gap-2">
+              <li class="even:bg-surface-container-low px-4 py-3 flex flex-col gap-2">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <p class="truncate text-sm font-medium text-on-surface">{{ l.nombre }}</p>

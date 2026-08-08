@@ -171,7 +171,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="bg-surface-container-highest/50 text-left">
+                <tr class="bg-secondary-container/40 text-left">
                   <th class="px-3 py-2.5 text-label-sm uppercase tracking-wider text-on-surface-variant">
                     Medida
                   </th>
@@ -188,9 +188,9 @@
                   </th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-variant">
+              <tbody>
                 @for (fila of c.filas; track fila.medida) {
-                  <tr>
+                  <tr class="even:bg-surface-container-low">
                     <td class="px-3 py-2 text-on-surface whitespace-nowrap">
                       {{ etiqueta(fila.medida) }}
                     </td>
@@ -241,11 +241,11 @@
         </p>
       </div>
     } @else {
-      <div class="divide-y divide-outline-variant">
+      <div>
         @for (f of fichasVisibles(); track f.id) {
           <button
             type="button"
-            class="w-full text-left p-4 flex flex-wrap items-center justify-between gap-3 transition-colors hover:bg-surface-container-low"
+            class="even:bg-surface-container-low w-full text-left p-4 flex flex-wrap items-center justify-between gap-3 transition-colors hover:bg-surface-container-low"
             [class]="fichaAbierta()?.id === f.id ? 'bg-primary-container/20' : ''"
             (click)="seleccionar(f)"
           >
