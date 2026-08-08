@@ -47,10 +47,13 @@
       </div>
     </div>
   } @else {
+    <!-- También es lo que se ve cuando el último ingreso caduca, así que el
+         texto no puede decir "todavía no ha entrado nadie": puede haber
+         entrado media docena hace un rato. -->
     <div class="card-base p-5 flex items-center gap-3">
       <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">fingerprint</span>
       <p class="text-sm text-on-surface-variant">
-        Lector listo. Todavía no ha entrado nadie por huella.
+        Lector listo, esperando a que alguien ponga el dedo.
       </p>
     </div>
   }
