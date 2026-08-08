@@ -239,11 +239,6 @@ export class Aside {
     this.layoutService.cerrar();
   }
 
-  protected cerrarSesion(): void {
-    this.layoutService.cerrar();
-    this.authService.logout().subscribe(() => this.router.navigate(['/login']));
-  }
-
   @HostListener('document:keydown.escape')
   protected alPulsarEscape(): void {
     this.layoutService.cerrar();

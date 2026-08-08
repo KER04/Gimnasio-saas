@@ -486,9 +486,41 @@ export class ClientesFormulario {
       // Diccionario de errores por campo (p. ej. cédula duplicada): se
       // muestran tal cual, en español, debajo de cada campo.
       this.erroresCampo.set(cuerpo as ErroresDeCampo);
+
+      // Y TAMBIÉN arriba del botón, además de llevar la vista al campo.
+      //
+      // Sin esto el aviso quedaba solo bajo su campo —la cédula está en lo
+      // alto de un formulario de dos columnas— mientras quien pulsa Guardar
+      // está mirando el final de la página. El efecto era el peor posible:
+      // se pulsa, no pasa nada visible y parece que la aplicación se traga
+      // el cliente en silencio. Pasó de verdad con una cédula repetida.
+      const [campo, valor] = Object.entries(cuerpo)[0] ?? [];
+      const mensaje = Array.isArray(valor) ? valor[0] : valor;
+      if (mensaje) {
+        this.errorGeneral.set(String(mensaje));
+      }
+      if (campo) {
+        this.llevarLaVistaAlCampo(campo);
+      }
       return;
     }
     this.errorGeneral.set(this.mensajeGeneral(error));
+  }
+
+  /**
+   * Sube al campo que el servidor rechazó y lo enfoca.
+   *
+   * Los `id` del formulario coinciden con los nombres de los campos del API
+   * (`cedula`, `telefono`…), así que basta buscarlos. Si alguno no cuadra no
+   * pasa nada: el aviso de arriba del botón ya dice qué falla.
+   */
+  private llevarLaVistaAlCampo(campo: string): void {
+    const elemento = document.getElementById(campo);
+    if (!elemento) {
+      return;
+    }
+    elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    elemento.focus({ preventScroll: true });
   }
 
   private mensajeGeneral(error: unknown): string {
