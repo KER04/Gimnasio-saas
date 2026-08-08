@@ -4,13 +4,13 @@
 }
 
 <aside
-  class="fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] shrink-0 flex-col overflow-y-auto border-r border-outline-variant bg-surface-container-lowest transition-transform duration-200 ease-out md:static md:z-auto md:h-auto md:min-h-full md:translate-x-0"
+  class="fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] shrink-0 flex-col overflow-y-auto bg-surface-container-lowest transition-transform duration-200 ease-out md:static md:z-auto md:h-auto md:min-h-full md:translate-x-0"
   [class.-translate-x-full]="!layoutService.abierto()"
 >
   <!-- Marca del gimnasio, encabezando el lateral. `h-[var(--height-header)]`
        la alinea exactamente con la barra superior de la columna de la
        derecha, para que las dos cabeceras compartan línea de base. -->
-  <div class="flex h-[var(--height-header)] shrink-0 items-center gap-3 border-b border-outline-variant px-2">
+  <div class="flex h-[var(--height-header)] shrink-0 items-center gap-3 px-2">
     <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
       <span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>
     </span>

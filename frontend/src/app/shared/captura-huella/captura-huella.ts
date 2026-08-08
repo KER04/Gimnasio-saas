@@ -75,6 +75,21 @@ export class CapturaHuella implements OnDestroy {
     this.dedoElegido.set(dedo);
   }
 
+  /**
+   * Clases de un botón de dedo.
+   *
+   * El borde es de 2 px SIEMPRE, también sin seleccionar: si solo lo tuviera
+   * el elegido, cada clic movería un píxel toda la rejilla.
+   */
+  protected claseDedo(seleccionado: boolean): string {
+    const base =
+      'rounded-lg px-3 py-2.5 text-sm text-left transition-colors ' +
+      'flex items-center justify-between gap-2 border-2';
+    return seleccionado
+      ? `${base} border-primary bg-primary-container/10 font-medium text-on-surface`
+      : `${base} border-outline-variant text-on-surface hover:bg-surface-container-low`;
+  }
+
   protected capturar(): void {
     if (!this.hayLector() || this.capturando()) {
       return;

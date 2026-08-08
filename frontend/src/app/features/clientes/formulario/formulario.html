@@ -160,22 +160,29 @@
              equipo y no necesita servidor. La plantilla espera en memoria y
              se guarda en cuanto se crea el cliente. -->
         @if (form.controls.autoriza_biometria.value) {
-          <section class="flex flex-col gap-3 border-t border-outline-variant pt-5">
-            <div>
+          <section class="card-base p-5 sm:p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center justify-center size-9 rounded-lg bg-primary-container text-on-primary-container" aria-hidden="true">
+                <span class="material-symbols-outlined">fingerprint</span>
+              </span>
               <h2 class="text-headline-md text-on-surface">Huella</h2>
-              <p class="text-sm text-on-surface-variant mt-1 max-w-prose">
-                Opcional. Tomarla ahora le evita al cliente volver al mostrador; también se puede
-                hacer después desde su ficha.
-              </p>
             </div>
+
+            <p class="text-sm text-on-surface-variant">
+              Opcional. Tomarla ahora le evita al cliente volver al mostrador; también se puede
+              hacer después desde su ficha.
+            </p>
 
             @if (huellaPendiente(); as tomada) {
               <div class="rounded-[10px] bg-success-bg text-success-text px-4 py-3
                           flex flex-wrap items-center justify-between gap-3">
-                <p class="text-sm">
-                  <strong>{{ nombreDelDedo(tomada.dedo) }}</strong> tomado (calidad
-                  {{ tomada.calidad }}). Se guardará al crear el cliente.
-                </p>
+                <div class="flex items-center gap-2.5">
+                  <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                  <p class="text-sm">
+                    <strong>{{ nombreDelDedo(tomada.dedo) }}</strong> tomado (calidad
+                    {{ tomada.calidad }}). Se guardará al crear el cliente.
+                  </p>
+                </div>
                 <button type="button" class="btn-secondary" (click)="descartarHuella()">
                   Tomar otra
                 </button>
