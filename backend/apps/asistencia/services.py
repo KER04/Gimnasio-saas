@@ -98,6 +98,7 @@ def registrar_asistencia(
     motivo_autorizacion=None,
     cliente_id=None,
     sede_id=None,
+    fecha_hora=None,
     using='default',
 ):
     """Registra un ingreso al gimnasio (RF-15, sin biometría).
@@ -113,6 +114,12 @@ def registrar_asistencia(
     :param cedula: obligatoria si ``metodo='manual_cedula'``.
     :param venta_id: obligatoria si ``metodo='sesion_anonima'`` (CHECK
         ``ck_asist_anonima``: una sesión anónima siempre viene de una venta).
+    :param fecha_hora: cuándo ocurrió el ingreso, si no fue ahora mismo. Lo
+        manda el agente del lector al vaciar las entradas que guardó mientras
+        no había internet: sin esto, una mañana entera de asistencias
+        quedaría registrada a la hora en que volvió la conexión. Cuando
+        llega, la fila queda marcada con ``registrado_offline`` y
+        ``sincronizado_en``, que el esquema ya preveía justo para esto.
     :param autorizado_por_id: obligatorio si el cliente NO tiene membresía
         vigente (CHECK ``ck_asist_autorizacion``, decisión 12).
     :param motivo_autorizacion: obligatorio junto con ``autorizado_por_id``.
@@ -224,7 +231,13 @@ def registrar_asistencia(
         )
         if ultima is not None:
             minutos_antipassback = tenant.minutos_antipassback
-            transcurridos = (timezone.now() - ultima.fecha_hora).total_seconds() / 60
+            # Se mide desde el momento del INGRESO, no desde ahora: si esta
+            # entrada estuvo esperando en la cola del agente durante el corte
+            # de red, compararla con la hora actual daría siempre "hace
+            # mucho" y el antipassback dejaría de aplicarse justo a las
+            # asistencias que llegan en lote.
+            momento = fecha_hora or timezone.now()
+            transcurridos = (momento - ultima.fecha_hora).total_seconds() / 60
             if transcurridos < minutos_antipassback:
                 faltan = max(1, math.ceil(minutos_antipassback - transcurridos))
                 raise AntipassbackError(
@@ -237,6 +250,20 @@ def registrar_asistencia(
 
     try:
         with transaction.atomic(using=using):
+            # Solo se tocan estas tres columnas cuando el ingreso NO es de
+            # ahora: dejarlas fuera en el caso normal conserva el
+            # `clock_timestamp()` de la base y evita marcar como "offline"
+            # todo lo que pasa por el mostrador.
+            de_la_cola = (
+                {
+                    'fecha_hora': fecha_hora,
+                    'registrado_offline': True,
+                    'sincronizado_en': timezone.now(),
+                }
+                if fecha_hora is not None
+                else {}
+            )
+
             asistencia = Asistencia.objects.using(using).create(
                 tenant=tenant,
                 sede_id=sede_id,
@@ -246,6 +273,7 @@ def registrar_asistencia(
                 con_membresia_vigente=con_membresia_vigente,
                 autorizado_por=autorizado_por,
                 motivo_autorizacion=motivo_final,
+                **de_la_cola,
             )
 
             if autorizado_por is not None:

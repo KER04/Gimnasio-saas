@@ -22,9 +22,14 @@ import { Observable, catchError, of, throwError, timeout } from 'rxjs';
  *
  * - `GET /estado` -> `{ version, lector_conectado, modelo }`
  * - `POST /capturar` -> `{ plantilla, calidad }` (plantilla en base64)
+ * - `GET /captura/progreso` -> `{ en_curso, paso, de }`
  *
- * El agente responde a `/capturar` cuando el socio pone el dedo, así que la
- * llamada se queda esperando: de ahí el tiempo de espera largo de abajo.
+ * `/capturar` se queda esperando hasta que la persona ha puesto el dedo las
+ * TRES veces que el SDK necesita para construir una plantilla de registro
+ * (con una sola, el lector luego no la reconoce bien). De ahí el tiempo de
+ * espera largo, y de ahí que el progreso vaya por un endpoint aparte: sin él
+ * la pantalla no podría decir "levanta el dedo y ponlo otra vez", y la gente
+ * lo deja quieto esperando a que pase algo.
  */
 
 /** Puerto del agente. Fijo a propósito: el operador del mostrador no tiene
@@ -51,6 +56,14 @@ export interface CapturaHuella {
   /** Plantilla del SDK en base64, lista para mandar al servidor. */
   plantilla: string;
   calidad: number;
+}
+
+export interface ProgresoCaptura {
+  en_curso: boolean;
+  /** Muestras ya tomadas. */
+  paso: number;
+  /** Cuántas hacen falta (tres). */
+  de: number;
 }
 
 /** Distingue "no hay agente en este equipo" de "el agente falló", porque lo
@@ -90,6 +103,18 @@ export class LectorLocalService {
     return this.http.post<CapturaHuella>(`${BASE_AGENTE}/capturar`, {}).pipe(
       timeout(ESPERA_CAPTURA_MS),
       catchError((error: unknown) => throwError(() => this.traducir(error))),
+    );
+  }
+
+  /**
+   * Cuántas muestras lleva tomadas la captura en curso. Devuelve `null` si no
+   * se puede preguntar: es información para animar la espera, no algo por lo
+   * que valga la pena romper nada.
+   */
+  progreso(): Observable<ProgresoCaptura | null> {
+    return this.http.get<ProgresoCaptura>(`${BASE_AGENTE}/captura/progreso`).pipe(
+      timeout(ESPERA_ESTADO_MS),
+      catchError(() => of(null)),
     );
   }
 

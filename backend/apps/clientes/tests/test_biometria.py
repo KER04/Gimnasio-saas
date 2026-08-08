@@ -18,10 +18,12 @@ por HTTP, y ``TenantMiddleware`` resuelve el tenant y abre su propio
 sembrar o para leer al final, nunca para verificar el resultado de un POST.
 """
 import base64
+import datetime
 from decimal import Decimal
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.asistencia.models import Asistencia, IntentoBiometricoFallido
@@ -648,6 +650,102 @@ class AgenteTestCase(TestCase):
             content_type='application/json', **self.cabeceras,
         )
         self.assertEqual(respuesta.status_code, 404, respuesta.content)
+
+    def test_una_entrada_encolada_se_registra_con_su_hora_real(self):
+        """El agente guarda las entradas mientras no hay internet.
+
+        Sin esto, una mañana entera de asistencias quedaría registrada a la
+        hora en que volvió la conexión, y el informe de horas pico —que es
+        para lo que se mira— diría cualquier cosa.
+        """
+        self._dar_membresia_vigente()
+        hace_dos_horas = timezone.now() - datetime.timedelta(hours=2)
+
+        respuesta = self.client.post(
+            '/api/biometria/asistencia/',
+            {'cliente': self.datos['cliente'].id, 'fecha_hora': hace_dos_horas.isoformat()},
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+        with tenant_context(self.datos['tenant'].id):
+            asistencia = Asistencia.objects.get(pk=respuesta.json()['asistencia_id'])
+
+        self.assertAlmostEqual(
+            asistencia.fecha_hora, hace_dos_horas, delta=datetime.timedelta(seconds=2),
+        )
+        # El esquema ya preveía distinguir el hecho de su llegada.
+        self.assertTrue(asistencia.registrado_offline)
+        self.assertIsNotNone(asistencia.sincronizado_en)
+
+    def test_una_entrada_normal_no_queda_marcada_como_offline(self):
+        self._dar_membresia_vigente()
+        respuesta = self.client.post(
+            '/api/biometria/asistencia/', {'cliente': self.datos['cliente'].id},
+            content_type='application/json', **self.cabeceras,
+        )
+        with tenant_context(self.datos['tenant'].id):
+            asistencia = Asistencia.objects.get(pk=respuesta.json()['asistencia_id'])
+
+        self.assertFalse(asistencia.registrado_offline)
+        self.assertIsNone(asistencia.sincronizado_en)
+
+    def test_no_se_puede_fechar_una_entrada_en_el_futuro(self):
+        """El reloj del PC del mostrador lo pone cualquiera: la hora se acepta
+        para corregir un retraso de reporte, no para inventar historia."""
+        self._dar_membresia_vigente()
+        respuesta = self.client.post(
+            '/api/biometria/asistencia/',
+            {
+                'cliente': self.datos['cliente'].id,
+                'fecha_hora': (timezone.now() + datetime.timedelta(hours=3)).isoformat(),
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('futuro', str(respuesta.json()))
+
+    def test_no_se_acepta_una_entrada_de_hace_mas_de_un_dia(self):
+        self._dar_membresia_vigente()
+        respuesta = self.client.post(
+            '/api/biometria/asistencia/',
+            {
+                'cliente': self.datos['cliente'].id,
+                'fecha_hora': (timezone.now() - datetime.timedelta(days=3)).isoformat(),
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+
+    def test_el_antipassback_se_mide_desde_el_momento_del_ingreso(self):
+        """Dos entradas encoladas separadas por horas NO son un passback.
+
+        Si se comparara con la hora actual en vez de con la del ingreso, un
+        lote de asistencias que llega junto tras un corte de red se rechazaría
+        entero salvo la primera.
+        """
+        self._dar_membresia_vigente()
+        ahora = timezone.now()
+
+        primera = self.client.post(
+            '/api/biometria/asistencia/',
+            {
+                'cliente': self.datos['cliente'].id,
+                'fecha_hora': (ahora - datetime.timedelta(hours=5)).isoformat(),
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(primera.status_code, 201, primera.content)
+
+        segunda = self.client.post(
+            '/api/biometria/asistencia/',
+            {
+                'cliente': self.datos['cliente'].id,
+                'fecha_hora': (ahora - datetime.timedelta(hours=1)).isoformat(),
+            },
+            content_type='application/json', **self.cabeceras,
+        )
+        self.assertEqual(segunda.status_code, 201, segunda.content)
 
     # --- Intentos fallidos ---
 

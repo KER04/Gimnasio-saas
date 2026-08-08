@@ -1,0 +1,9 @@
+bin/
+obj/
+
+# La configuración real de cada mostrador lleva la clave del lector: nunca al
+# repositorio. Se parte de config.example.json.
+config.json
+
+# Entradas registradas sin conexión, pendientes de reportar.
+entradas-pendientes.json

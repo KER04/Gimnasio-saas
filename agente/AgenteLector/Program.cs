@@ -1,0 +1,105 @@
+using System.ComponentModel.DataAnnotations;
+using AgenteLector;
+using AgenteLector.Http;
+using AgenteLector.Servidor;
+using AgenteLector.Vigilancia;
+using AgenteLector.Zk;
+
+// Agente del lector de huellas (RF-15).
+//
+// Corre en el PC del mostrador y hace tres cosas:
+//
+//   1. Baja las huellas del gimnasio y las tiene en memoria.
+//   2. Vigila el sensor: reconoce a quien llega y le pregunta al servidor si
+//      puede pasar.
+//   3. Levanta un servidor en 127.0.0.1 para que la pantalla de enrolamiento
+//      del navegador pueda tomar una huella nueva.
+//
+// El navegador no puede hacer nada de esto por su cuenta: el lector es USB y
+// se maneja con el SDK de ZKTeco, que es una librería de Windows.
+
+var constructor = WebApplication.CreateBuilder(args);
+
+// config.json, junto al ejecutable, para poder editarlo con el Bloc de notas
+// en un mostrador. `reloadOnChange` a propósito: cambiar la dirección del
+// servidor no debería obligar a reiniciar nada.
+constructor.Configuration.AddJsonFile("config.json", optional: false, reloadOnChange: true);
+
+constructor.Services.Configure<OpcionesAgente>(
+    constructor.Configuration.GetSection(OpcionesAgente.Seccion));
+
+var opciones = constructor.Configuration
+    .GetSection(OpcionesAgente.Seccion)
+    .Get<OpcionesAgente>() ?? new OpcionesAgente();
+
+try
+{
+    opciones.Validar();
+}
+catch (ValidationException excepcion)
+{
+    // Se falla al arrancar y con el motivo escrito, en vez de arrancar a
+    // medias y fallar cuando el primer socio ponga el dedo.
+    Console.Error.WriteLine();
+    Console.Error.WriteLine("No se puede arrancar: la configuración está incompleta.");
+    Console.Error.WriteLine($"  {excepcion.Message}");
+    Console.Error.WriteLine();
+    Console.Error.WriteLine("Revisa config.json, junto a este programa.");
+    return 1;
+}
+
+// Solo 127.0.0.1: desde otro equipo de la red no se llega. No sustituye a la
+// comprobación de origen de abajo -- el navegador de ESTE equipo sí llega.
+constructor.WebHost.UseUrls($"http://127.0.0.1:{opciones.PuertoLocal}");
+
+constructor.Services.AddCors(cors => cors.AddDefaultPolicy(politica =>
+    politica
+        .WithOrigins(opciones.OrigenesPermitidos.ToArray())
+        .WithMethods("GET", "POST")
+        .WithHeaders("Content-Type")));
+
+// --- El lector ---
+
+// `--simulado` nunca se enciende solo: un mostrador que creyera estar leyendo
+// huellas cuando se las inventa sería peor que uno que dice no tener lector.
+var simulado = args.Contains("--simulado");
+
+constructor.Services.AddSingleton<ILectorHuella>(servicios =>
+{
+    if (simulado)
+    {
+        servicios.GetRequiredService<ILogger<Program>>()
+            .LogWarning("Arrancando con lector SIMULADO: no se está leyendo ninguna huella real.");
+        return new LectorSimulado();
+    }
+
+    var lector = new LectorHuella(servicios.GetRequiredService<ILogger<LectorHuella>>());
+    lector.Abrir();
+    return lector;
+});
+
+constructor.Services.AddSingleton<TurnoDelLector>();
+constructor.Services.AddSingleton<ColaDeEntradas>();
+constructor.Services.AddHttpClient<ClienteApi>();
+
+// Registrados dos veces a propósito: como singleton para poder preguntarles
+// su estado desde /estado, y como servicio de fondo para que se ejecuten.
+constructor.Services.AddSingleton<SincronizadorPlantillas>();
+constructor.Services.AddHostedService(s => s.GetRequiredService<SincronizadorPlantillas>());
+constructor.Services.AddSingleton<BuclePuerta>();
+constructor.Services.AddHostedService(s => s.GetRequiredService<BuclePuerta>());
+
+var app = constructor.Build();
+
+app.UseCors();
+EndpointsLocales.Mapear(app);
+
+app.Logger.LogInformation(
+    "Agente del lector escuchando en http://127.0.0.1:{Puerto}. Servidor: {Servidor}",
+    opciones.PuertoLocal, opciones.UrlServidor);
+
+app.Run();
+return 0;
+
+/// <summary>Necesario para poder inyectar <c>ILogger&lt;Program&gt;</c>.</summary>
+public partial class Program;

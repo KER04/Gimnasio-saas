@@ -71,6 +71,12 @@ export class ClienteHuellas {
   protected readonly confirmandoRetirada = signal(false);
   protected readonly dedoElegido = signal<DedoHuella>('indice_derecho');
 
+  /** El SDK necesita tres lecturas del mismo dedo para armar la plantilla de
+   * registro. Con una sola, el lector luego no lo reconoce bien. */
+  protected readonly muestrasTomadas = signal(0);
+  protected readonly muestrasNecesarias = signal(3);
+  private seguimiento: ReturnType<typeof setInterval> | null = null;
+
   /** Un dedo ya enrolado se puede volver a capturar (sustituye al anterior),
    * pero conviene que se vea cuál está tomado para no repetir sin querer. */
   protected readonly dedosTomados = computed(
@@ -198,13 +204,17 @@ export class ClienteHuellas {
     this.error.set(null);
     this.aviso.set(null);
     this.capturando.set(true);
+    this.muestrasTomadas.set(0);
+    this.seguirElProgreso();
 
     this.lectorLocal.capturar().subscribe({
       next: (captura) => {
+        this.dejarDeSeguirElProgreso();
         this.capturando.set(false);
         this.guardar(captura.plantilla, captura.calidad);
       },
       error: (fallo: unknown) => {
+        this.dejarDeSeguirElProgreso();
         this.capturando.set(false);
         this.error.set(
           fallo instanceof ErrorLectorLocal
@@ -213,6 +223,38 @@ export class ClienteHuellas {
         );
       },
     });
+  }
+
+  /**
+   * Pregunta al agente cuántas muestras lleva, mientras `capturar()` espera.
+   *
+   * Sin esto la pantalla diría "pon el dedo" una vez y se quedaría muda
+   * durante las otras dos, así que la gente deja el dedo apoyado esperando a
+   * que pase algo — y apoyado no se toman tres muestras, se toma una.
+   */
+  private seguirElProgreso(): void {
+    this.dejarDeSeguirElProgreso();
+    this.seguimiento = setInterval(() => {
+      this.lectorLocal.progreso().subscribe((progreso) => {
+        if (progreso) {
+          this.muestrasTomadas.set(progreso.paso);
+          this.muestrasNecesarias.set(progreso.de);
+        }
+      });
+    }, 400);
+  }
+
+  private dejarDeSeguirElProgreso(): void {
+    if (this.seguimiento !== null) {
+      clearInterval(this.seguimiento);
+      this.seguimiento = null;
+    }
+  }
+
+  ngOnDestroy(): void {
+    // Salir de la ficha con una captura en curso dejaría el sondeo vivo para
+    // siempre.
+    this.dejarDeSeguirElProgreso();
   }
 
   private guardar(plantilla: string, calidad: number): void {

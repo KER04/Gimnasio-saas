@@ -1,0 +1,25 @@
+{
+  "Agente": {
+    "UrlServidor": "https://TU-GIMNASIO.up.railway.app",
+    "TokenLector": "PEGA-AQUI-LA-CLAVE-QUE-DIO-LA-PANTALLA-DE-LECTORES",
+    "OrigenesPermitidos": [
+      "https://TU-GIMNASIO.up.railway.app"
+    ],
+
+    "VigilarPuerta": true,
+    "PermitirEntradaSinConexion": true,
+
+    "MinutosEntreSincronizaciones": 15,
+    "PuertoLocal": 9501,
+    "SegundosEsperaServidor": 20,
+    "SegundosTrasReconocer": 5
+  },
+
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "Microsoft.Hosting.Lifetime": "Information"
+    }
+  }
+}

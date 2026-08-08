@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgenteLector", "AgenteLector\AgenteLector.csproj", "{640617A3-E3FB-4AC9-8410-EC40DC414173}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgenteLector.Pruebas", "AgenteLector.Pruebas\AgenteLector.Pruebas.csproj", "{54C21380-DB4A-4C18-8449-B9EF56FE40A0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{640617A3-E3FB-4AC9-8410-EC40DC414173}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{640617A3-E3FB-4AC9-8410-EC40DC414173}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{640617A3-E3FB-4AC9-8410-EC40DC414173}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{640617A3-E3FB-4AC9-8410-EC40DC414173}.Release|Any CPU.Build.0 = Release|Any CPU
+		{54C21380-DB4A-4C18-8449-B9EF56FE40A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{54C21380-DB4A-4C18-8449-B9EF56FE40A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{54C21380-DB4A-4C18-8449-B9EF56FE40A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{54C21380-DB4A-4C18-8449-B9EF56FE40A0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

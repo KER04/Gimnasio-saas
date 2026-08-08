@@ -129,13 +129,39 @@
             </p>
           }
 
-          <div>
-            <button type="button" class="btn-primary" [disabled]="!puedeCapturar()"
+          <div class="flex flex-col gap-2">
+            <button type="button" class="btn-primary self-start" [disabled]="!puedeCapturar()"
                     (click)="capturarYGuardar()">
-              @if (capturando()) { Pon el dedo en el lector… }
+              @if (capturando()) { Leyendo… }
               @else if (guardando()) { Guardando… }
               @else { Tomar huella }
             </button>
+
+            @if (capturando()) {
+              <!-- El SDK necesita tres lecturas del mismo dedo. Se dice
+                   cuántas van, porque si la pantalla se queda muda la gente
+                   deja el dedo apoyado esperando — y apoyado no se toman tres
+                   muestras, se toma una. -->
+              <div class="rounded-[10px] bg-surface-container-low px-4 py-3 flex flex-col gap-2">
+                <p class="text-sm text-on-surface">
+                  @if (muestrasTomadas() === 0) {
+                    Pon el dedo sobre el sensor.
+                  } @else {
+                    Levanta el dedo y vuelve a ponerlo.
+                  }
+                </p>
+                <div class="flex items-center gap-2">
+                  @for (i of [1, 2, 3]; track i) {
+                    <span class="h-2 flex-1 rounded-full"
+                          [class.bg-primary]="muestrasTomadas() >= i"
+                          [class.bg-outline-variant]="muestrasTomadas() < i"></span>
+                  }
+                  <span class="text-xs text-on-surface-variant tabular-nums">
+                    {{ muestrasTomadas() }} de {{ muestrasNecesarias() }}
+                  </span>
+                </div>
+              </div>
+            }
           </div>
         </div>
       }

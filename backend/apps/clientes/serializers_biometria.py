@@ -4,7 +4,9 @@ Aparte de ``serializers.py`` porque no tienen nada que ver con la ficha del
 cliente: aquí se maneja un dato sensible con reglas propias.
 """
 import base64
+import datetime
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.organizacion.models import Sede
@@ -168,6 +170,32 @@ class AsistenciaPorHuellaSerializer(serializers.Serializer):
     #: Calidad de la captura que produjo el reconocimiento, para poder
     #: detectar lectores que se están ensuciando.
     calidad = serializers.IntegerField(required=False, min_value=0, max_value=100)
+    #: Cuándo entró de VERDAD.
+    #:
+    #: El agente guarda las entradas mientras no hay internet y las manda
+    #: cuando vuelve. Sin este campo, una mañana entera de asistencias
+    #: quedaría registrada a la hora en que se restableció la conexión, y el
+    #: informe de horas pico —que es para lo que se mira— diría cualquier
+    #: cosa. Opcional: si no viene, se usa el momento de la petición.
+    fecha_hora = serializers.DateTimeField(required=False)
+
+    def validate_fecha_hora(self, valor):
+        """El agente no puede fechar una entrada donde le convenga.
+
+        El reloj del PC del mostrador lo pone cualquiera, así que este campo
+        es un dato que el servidor acepta pero no se cree del todo: sirve
+        para corregir un retraso de reporte, no para inventar historia. Se
+        admite hasta un día hacia atrás —de sobra para el corte de red más
+        largo que tiene sentido— y nada hacia adelante.
+        """
+        ahora = timezone.now()
+        if valor > ahora + datetime.timedelta(minutes=5):
+            raise serializers.ValidationError('Esa hora está en el futuro.')
+        if valor < ahora - datetime.timedelta(days=1):
+            raise serializers.ValidationError(
+                'Esa entrada es de hace más de un día: no se registra con esa fecha.',
+            )
+        return valor
 
 
 class IntentoFallidoSerializer(serializers.Serializer):
