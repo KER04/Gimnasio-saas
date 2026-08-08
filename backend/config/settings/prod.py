@@ -11,7 +11,20 @@ from django.core.exceptions import ImproperlyConfigured
 from .base import *  # noqa: F401,F403
 from .base import env
 
-DEBUG = True
+# Apagado salvo que el entorno diga lo contrario.
+#
+# Estuvo fijado a `True` a mano desde el commit "debug temporal a true", y un
+# temporal que nadie revierte deja en producción una página de error que
+# enseña la traza completa, la configuración y las consultas SQL a cualquiera
+# que provoque un fallo. Además, con `DEBUG` encendido Django guarda en
+# memoria TODAS las consultas de cada proceso: el consumo sube solo, sin que
+# nada lo explique.
+#
+# Se deja gobernado por el entorno para no quitar la salida de emergencia: si
+# tras un despliegue algo falla y no se ve el motivo, `DJANGO_DEBUG=True` en
+# las variables lo enciende un rato, sin tocar el código ni volver a
+# desplegar. Apágalo en cuanto lo veas.
+DEBUG = env.bool('DJANGO_DEBUG', default=False)
 
 ALLOWED_HOSTS = env.list('DJANGO_ALLOWED_HOSTS', default=[])
 
