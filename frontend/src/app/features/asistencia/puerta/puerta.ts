@@ -1,10 +1,6 @@
-import { Component, OnDestroy, inject, output, signal } from '@angular/core';
+import { Component, effect, inject, output } from '@angular/core';
 
-import {
-  EstadoLectorLocal,
-  LectorLocalService,
-  UltimoIngreso,
-} from '../../../core/services/lector-local.service';
+import { PuertaService } from '../../../core/services/puerta.service';
 
 /**
  * Quién acaba de entrar por la huella, en la pantalla del mostrador.
@@ -22,62 +18,38 @@ import {
  * Se pregunta a `127.0.0.1`, así que en el portátil del dueño o en un móvil
  * no hay nada que enseñar y el panel no se dibuja. No es un error: es que
  * ese equipo no es una puerta.
+ *
+ * El sondeo no vive aquí sino en `PuertaService`, compartido con el aviso
+ * que sale en el resto de pantallas.
  */
 @Component({
   selector: 'app-puerta-huella',
   imports: [],
   templateUrl: './puerta.html',
 })
-export class PuertaHuella implements OnDestroy {
-  private readonly lectorLocal = inject(LectorLocalService);
+export class PuertaHuella {
+  private readonly puerta = inject(PuertaService);
 
   /** Alguien entró: la pantalla de al lado refresca su historial. */
   readonly ingresoRegistrado = output<void>();
 
-  protected readonly estado = signal<EstadoLectorLocal | null>(null);
-  protected readonly ultimo = signal<UltimoIngreso | null>(null);
-
-  /** Hasta que se sepa si hay agente no se dibuja nada: enseñar "no hay
-   * lector" durante un segundo en cada carga sería ruido. */
-  protected readonly comprobado = signal(false);
-
-  /** Momento del último ingreso ya mostrado, para no avisar dos veces del
-   * mismo: el agente devuelve siempre el último, no una cola de novedades. */
-  private ultimoVisto: string | null = null;
-
-  private readonly sondeo: ReturnType<typeof setInterval>;
+  protected readonly estado = this.puerta.estado;
+  protected readonly ultimo = this.puerta.ultimoIngreso;
+  protected readonly comprobado = this.puerta.comprobado;
 
   constructor() {
-    this.consultar();
-    // Un segundo: lo bastante rápido para que el socio no llegue al mostrador
-    // antes que su nombre, y lo bastante lento para no castigar al equipo. La
-    // petición no sale de la máquina.
-    this.sondeo = setInterval(() => this.consultar(), 1000);
-  }
+    this.puerta.iniciar();
 
-  ngOnDestroy(): void {
-    clearInterval(this.sondeo);
-  }
+    effect(() => {
+      // Leer `novedades` es lo que suscribe este efecto; el resto se lee sin
+      // rastrear para no volver a dispararlo cuando cambie otra cosa.
+      this.puerta.novedades();
+      const ingreso = this.puerta.ultimoIngreso();
 
-  private consultar(): void {
-    this.lectorLocal.estado().subscribe((estado) => {
-      this.comprobado.set(true);
-      this.estado.set(estado);
-
-      const ingreso = estado?.ultimo_ingreso ?? null;
-      if (!ingreso) {
-        return;
-      }
-
-      this.ultimo.set(ingreso);
-
-      if (ingreso.momento !== this.ultimoVisto) {
-        this.ultimoVisto = ingreso.momento;
-        if (ingreso.paso) {
-          // Solo cuando alguien pasó de verdad: refrescar el historial por
-          // un intento fallido no cambiaría nada y haría parpadear la lista.
-          this.ingresoRegistrado.emit();
-        }
+      // Solo cuando alguien pasó de verdad: refrescar el historial por un
+      // intento fallido no cambiaría nada y haría parpadear la lista.
+      if (ingreso?.paso) {
+        this.ingresoRegistrado.emit();
       }
     });
   }

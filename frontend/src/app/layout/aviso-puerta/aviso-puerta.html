@@ -1,0 +1,33 @@
+<!-- Abajo a la derecha y por encima de todo: se ve sin tapar lo que se está
+     haciendo, y no desplaza el contenido al aparecer. -->
+@if (sePinta() && ingreso(); as entrada) {
+<div class="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))]"
+     role="status" aria-live="polite">
+  <div class="card-base shadow-lg p-4 flex items-start gap-3 border-l-4"
+       [class.border-l-success-text]="entrada.paso"
+       [class.border-l-danger-text]="!entrada.paso">
+    <span class="material-symbols-outlined text-[28px] shrink-0"
+          [class.text-success-text]="entrada.paso"
+          [class.text-danger-text]="!entrada.paso"
+          aria-hidden="true">
+      {{ entrada.paso ? 'how_to_reg' : 'do_not_disturb_on' }}
+    </span>
+
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-medium text-on-surface truncate">{{ entrada.titulo }}</p>
+      @if (entrada.mensaje) {
+        <p class="text-xs mt-0.5"
+           [class.text-success-text]="entrada.paso"
+           [class.text-danger-text]="!entrada.paso">{{ entrada.mensaje }}</p>
+      }
+      <p class="text-xs text-on-surface-variant mt-1">
+        Entrada por huella · {{ hora(entrada.momento) }}
+      </p>
+    </div>
+
+    <button type="button" class="btn-icon shrink-0" aria-label="Descartar" (click)="cerrar()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </div>
+</div>
+}

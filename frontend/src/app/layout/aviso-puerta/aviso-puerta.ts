@@ -1,0 +1,113 @@
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
+
+import { PuertaService } from '../../core/services/puerta.service';
+import { UltimoIngreso } from '../../core/services/lector-local.service';
+
+/** Cuánto se queda el aviso en pantalla. */
+const DURACION_MS = 6_000;
+
+/**
+ * Aviso de que alguien acaba de entrar por la huella, en CUALQUIER pantalla.
+ *
+ * ## Para qué
+ *
+ * La puerta funciona sola: el lector reconoce y el servidor decide, sin que
+ * nadie mire. Eso está bien hasta que hay alguien atascado en la entrada y en
+ * la oficina nadie se entera porque están mirando el inventario. Este aviso
+ * es el hilo entre las dos cosas.
+ *
+ * ## También cuando NO pasan
+ *
+ * Y en rojo. Un socio con la membresía vencida esperando en la puerta es
+ * justo lo que hay que saber; enseñar solo los ingresos correctos convertiría
+ * esto en un adorno.
+ *
+ * ## No sale en Control de acceso
+ *
+ * Allí ya está el panel grande con lo mismo, y el aviso taparía la pantalla
+ * repitiendo lo que se ve encima.
+ */
+@Component({
+  selector: 'app-aviso-puerta',
+  imports: [],
+  templateUrl: './aviso-puerta.html',
+})
+export class AvisoPuerta implements OnDestroy {
+  private readonly puerta = inject(PuertaService);
+  private readonly router = inject(Router);
+
+  protected readonly visible = signal(false);
+  protected readonly ingreso = signal<UltimoIngreso | null>(null);
+
+  private readonly enControlDeAcceso = toSignal(
+    this.router.events.pipe(
+      filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd),
+      map((evento) => evento.urlAfterRedirects.startsWith('/asistencia')),
+      startWith(this.router.url.startsWith('/asistencia')),
+    ),
+    { initialValue: false },
+  );
+
+  private cierre: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    this.puerta.iniciar();
+
+    effect(() => {
+      // `novedades` es lo que suscribe este efecto: dos personas distintas
+      // pueden entrar con el mismo resultado, y comparar el contenido del
+      // ingreso no lo detectaría.
+      const cuantas = this.puerta.novedades();
+      if (cuantas === 0) {
+        return;
+      }
+
+      const ingreso = this.puerta.ultimoIngreso();
+      if (!ingreso) {
+        return;
+      }
+
+      this.ingreso.set(ingreso);
+      // Se muestra aunque estemos en Control de acceso o no; quien decide si
+      // se dibuja es la plantilla. Así, al salir de esa pantalla no aparece
+      // de golpe un aviso viejo.
+      this.mostrar();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.limpiarCierre();
+  }
+
+  private mostrar(): void {
+    this.visible.set(true);
+    this.limpiarCierre();
+    this.cierre = setTimeout(() => this.visible.set(false), DURACION_MS);
+  }
+
+  private limpiarCierre(): void {
+    if (this.cierre !== null) {
+      clearTimeout(this.cierre);
+      this.cierre = null;
+    }
+  }
+
+  protected cerrar(): void {
+    this.limpiarCierre();
+    this.visible.set(false);
+  }
+
+  /** Computada y no un getter: así la plantilla se entera del cambio sin
+   * depender de cuándo le toque revisar. */
+  protected readonly sePinta = computed(() => this.visible() && !this.enControlDeAcceso());
+
+  protected hora(iso: string): string {
+    return new Date(iso).toLocaleTimeString('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+}

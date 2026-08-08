@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { Aside } from '../aside/aside';
+import { AvisoPuerta } from '../aviso-puerta/aviso-puerta';
 import { Footer } from '../footer/footer';
 import { Header } from '../header/header';
 
@@ -13,7 +14,7 @@ import { Header } from '../header/header';
  */
 @Component({
   selector: 'app-layout-principal',
-  imports: [RouterOutlet, Header, Aside, Footer],
+  imports: [RouterOutlet, Header, Aside, Footer, AvisoPuerta],
   templateUrl: './layout-principal.html',
   styleUrl: './layout-principal.css',
 })
