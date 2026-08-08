@@ -559,39 +559,42 @@
           }
         </div>
       } @else {
-        <div class="p-4 flex flex-col gap-6">
+        <!-- Cada grupo muscular es un bloque con su propio fondo, y dentro
+             van sus ejercicios en blanco. El color agrupa mejor que la línea
+             que había antes: se ve dónde empieza y acaba cada grupo sin
+             leer los títulos. -->
+        <div class="p-4 grid gap-4 lg:grid-cols-2">
           @for (bloque of porGrupo(); track bloque.grupo.id) {
-            <div>
-              <div class="flex items-center gap-2 mb-3">
-                <h3 class="text-sm font-semibold text-on-surface">{{ bloque.grupo.nombre }}</h3>
-                <span class="text-xs text-on-surface-variant">
+            <section class="rounded-xl bg-secondary-container/40 p-3.5 flex flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2 px-1">
+                <h3 class="text-headline-md text-on-surface">{{ bloque.grupo.nombre }}</h3>
+                <span class="flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full
+                             bg-primary text-xs font-semibold text-on-primary">
                   {{ bloque.ejercicios.length }}
                 </span>
-                <div class="flex-1 border-t border-outline-variant"></div>
               </div>
 
-              <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div class="flex flex-col gap-2">
                 @for (e of bloque.ejercicios; track e.id) {
                   <!-- `group`: las acciones aparecen al pasar el ratón y en
                        móvil siempre (no hay hover que valga en una pantalla
                        táctil). Así la tarjeta se lee limpia y no como una
                        barra de botones. -->
                   <div
-                    class="group relative rounded-xl border border-outline-variant p-3.5 pl-4 transition-colors hover:border-primary hover:bg-primary-container/10"
+                    class="group rounded-lg bg-surface-container-lowest p-3 transition-colors hover:bg-primary-container/10"
                     [class.opacity-60]="!e.activo"
                   >
-                    <!-- Franja del grupo muscular: identifica el bloque de un
-                         vistazo al recorrer la lista. -->
-                    <span
-                      class="absolute inset-y-0 left-0 w-1 rounded-l-xl"
-                      [class]="e.activo ? 'bg-primary' : 'bg-outline-variant'"
-                      aria-hidden="true"
-                    ></span>
-
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="font-medium text-on-surface">{{ e.nombre }}</p>
-                        <p class="text-xs text-on-surface-variant mt-0.5">
+                    <div class="flex items-start gap-3">
+                      <!-- El icono sustituye a la franja lateral: dentro de un
+                           bloque que ya es del color del grupo, repetir el
+                           grupo en cada tarjeta era decir dos veces lo mismo. -->
+                      <span class="flex items-center justify-center size-8 shrink-0 rounded-lg
+                                   bg-secondary-container/50 text-primary" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[18px]">exercise</span>
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-on-surface truncate">{{ e.nombre }}</p>
+                        <p class="text-xs text-on-surface-variant truncate">
                           {{ e.descripcion || 'Sin descripción' }}
                         </p>
                       </div>
@@ -623,7 +626,7 @@
                   </div>
                 }
               </div>
-            </div>
+            </section>
           }
         </div>
       }

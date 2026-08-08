@@ -161,7 +161,10 @@
             </button>
 
             @if (detalleAbierto() === v.id) {
-              <div class="border-t border-outline-variant bg-surface-container-low px-4 py-3 flex flex-col gap-3">
+              <!-- Sin fondo propio: hereda el de SU fila, así el detalle se ve como
+                   parte de la venta que se abrió y no como un bloque pegado
+                   debajo. Tampoco lleva línea: ya lo separa la sangría. -->
+              <div class="px-4 pb-3 flex flex-col gap-3">
                 @if (v.estado === 'anulada') {
                   <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2">
                     Venta anulada. Motivo: <strong>{{ v.motivo_anulacion }}</strong>
