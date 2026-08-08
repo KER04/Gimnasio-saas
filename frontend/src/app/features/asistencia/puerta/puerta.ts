@@ -1,4 +1,4 @@
-import { Component, effect, inject, output } from '@angular/core';
+import { Component, effect, inject, output, untracked } from '@angular/core';
 
 import { PuertaService } from '../../../core/services/puerta.service';
 
@@ -41,10 +41,17 @@ export class PuertaHuella {
     this.puerta.iniciar();
 
     effect(() => {
-      // Leer `novedades` es lo que suscribe este efecto; el resto se lee sin
-      // rastrear para no volver a dispararlo cuando cambie otra cosa.
-      this.puerta.novedades();
-      const ingreso = this.puerta.ultimoIngreso();
+      // `novedades` es lo ÚNICO que suscribe este efecto. El ingreso se lee
+      // con `untracked` a propósito: si se leyera normal, cualquier cambio en
+      // esa señal volvería a disparar el efecto y a pedir el historial
+      // entero, que es exactamente lo que hacía que la lista de "Últimos
+      // ingresos" se recargara sin parar.
+      const cuantas = this.puerta.novedades();
+      if (cuantas === 0) {
+        return;
+      }
+
+      const ingreso = untracked(() => this.puerta.ultimoIngreso());
 
       // Solo cuando alguien pasó de verdad: refrescar el historial por un
       // intento fallido no cambiaría nada y haría parpadear la lista.

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
@@ -65,7 +65,10 @@ export class AvisoPuerta implements OnDestroy {
         return;
       }
 
-      const ingreso = this.puerta.ultimoIngreso();
+      // `untracked`: leerlo normal ataría el efecto también a esa señal y el
+      // aviso volvería a saltar cada vez que cambiara, no solo cuando entra
+      // alguien nuevo.
+      const ingreso = untracked(() => this.puerta.ultimoIngreso());
       if (!ingreso) {
         return;
       }

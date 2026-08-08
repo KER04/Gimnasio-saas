@@ -52,6 +52,7 @@ export class PuertaService {
   readonly comprobado = signal(false);
 
   private ultimoVisto: string | null = null;
+  private estadoAnterior: string | null = null;
   private temporizador: ReturnType<typeof setTimeout> | null = null;
   private enMarcha = false;
 
@@ -77,17 +78,28 @@ export class PuertaService {
   private consultar(): void {
     this.lectorLocal.estado().subscribe((estado) => {
       this.comprobado.set(true);
-      this.estado.set(estado);
+
+      // ¡OJO! Solo se escribe la señal cuando el contenido CAMBIA.
+      //
+      // Cada respuesta trae un objeto recién construido desde el JSON, así
+      // que asignarlo a secas despierta a todo el que lo observa una vez por
+      // segundo aunque no haya pasado nada. Eso hacía que el panel del
+      // mostrador diera por nuevo el mismo ingreso en cada vuelta y pidiera
+      // el historial de asistencias entero, una vez por segundo: la lista de
+      // "Últimos ingresos" no paraba de recargarse.
+      const comoTexto = JSON.stringify(estado);
+      if (comoTexto !== this.estadoAnterior) {
+        this.estadoAnterior = comoTexto;
+        this.estado.set(estado);
+      }
 
       const ingreso = estado?.ultimo_ingreso ?? null;
-      if (ingreso) {
+      if (ingreso && ingreso.momento !== this.ultimoVisto) {
+        const esNovedad = !this.primeraRespuesta;
+        this.ultimoVisto = ingreso.momento;
         this.ultimoIngreso.set(ingreso);
-        if (ingreso.momento !== this.ultimoVisto) {
-          const esNovedad = !this.primeraRespuesta;
-          this.ultimoVisto = ingreso.momento;
-          if (esNovedad) {
-            this.novedades.update((n) => n + 1);
-          }
+        if (esNovedad) {
+          this.novedades.update((n) => n + 1);
         }
       }
       this.primeraRespuesta = false;
