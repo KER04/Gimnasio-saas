@@ -194,3 +194,96 @@ class AuditoriaApiTestCase(TestCase):
             content_type='application/json', **self.cabeceras,
         )
         self.assertEqual(respuesta.status_code, 405)
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
+class CoberturaTestCase(TestCase):
+    """Lo que AHORA queda registrado y antes no.
+
+    Estos dos huecos eran los que más pesaban: un ajuste de inventario es la
+    forma silenciosa de que desaparezca producto —se baja el stock "por
+    merma"—, y sin registro de inicios de sesión no había forma de saber
+    siquiera quién entró al sistema.
+    """
+
+    databases = {'default', 'ddl'}
+
+    def setUp(self):
+        self.datos = _sembrar('audcob', 'COB')
+
+    def test_un_ajuste_de_inventario_queda_registrado(self):
+        from decimal import Decimal
+
+        from apps.inventario.models import CategoriaProducto, MovimientoInventario, Producto
+        from apps.inventario.services import registrar_movimiento
+
+        with tenant_context(self.datos['tenant'].id):
+            categoria = CategoriaProducto.objects.create(
+                tenant=self.datos['tenant'], nombre='Suplementos',
+            )
+            producto = Producto.objects.create(
+                tenant=self.datos['tenant'], categoria_producto=categoria,
+                nombre='Proteína', precio_venta=Decimal('80000.00'),
+            )
+            registrar_movimiento(
+                tenant=self.datos['tenant'], producto=producto,
+                sede=self.datos['sede'], usuario=self.datos['usuario'],
+                tipo=MovimientoInventario.TipoMovimiento.ENTRADA_COMPRA,
+                cantidad=Decimal('20'), costo_unitario=Decimal('50000.00'),
+            )
+            # El ajuste a la baja: lo que antes no dejaba rastro.
+            registrar_movimiento(
+                tenant=self.datos['tenant'], producto=producto,
+                sede=self.datos['sede'], usuario=self.datos['usuario'],
+                tipo=MovimientoInventario.TipoMovimiento.AJUSTE_MANUAL,
+                cantidad=Decimal('-5'), motivo='merma',
+            )
+
+            filas = list(
+                Auditoria.objects
+                .filter(entidad='movimientos_inventario')
+                .order_by('fecha_hora')
+            )
+
+        self.assertEqual(len(filas), 2)
+        ajuste = filas[-1]
+        self.assertEqual(ajuste.accion, Auditoria.AccionAuditoria.ACTUALIZAR)
+        self.assertEqual(ajuste.usuario_id, self.datos['usuario'].id)
+        self.assertEqual(ajuste.valor_nuevo['producto'], 'Proteína')
+        self.assertEqual(ajuste.valor_nuevo['motivo'], 'merma')
+        self.assertEqual(ajuste.valor_nuevo['cantidad'], '-5')
+        # El saldo que queda permite reconstruir la historia sin sumar todo.
+        self.assertEqual(ajuste.valor_nuevo['saldo_resultante'], '15.00')
+
+    def test_un_inicio_de_sesion_queda_registrado_con_su_ip(self):
+        respuesta = self.client.post(
+            '/api/auth/login/',
+            {'correo': self.datos['usuario'].correo, 'password': PASSWORD},
+            content_type='application/json',
+            HTTP_HOST=f'{self.datos["subdominio"]}.testserver',
+            HTTP_X_FORWARDED_FOR='201.45.9.12, 10.0.0.1',
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+        with tenant_context(self.datos['tenant'].id):
+            fila = Auditoria.objects.filter(accion=Auditoria.AccionAuditoria.LOGIN).first()
+
+        self.assertIsNotNone(fila)
+        self.assertEqual(fila.usuario_id, self.datos['usuario'].id)
+        # La PRIMERA de la lista: detrás de un proxy, las demás son suyas.
+        self.assertEqual(fila.ip, '201.45.9.12')
+
+    def test_un_intento_fallido_no_ensucia_la_traza(self):
+        """La fuerza bruta la corta el limitador de intentos, que es la
+        defensa de verdad. Anotar cada contraseña mal tecleada enterraría lo
+        que sí importa."""
+        self.client.post(
+            '/api/auth/login/',
+            {'correo': self.datos['usuario'].correo, 'password': 'equivocada'},
+            content_type='application/json',
+            HTTP_HOST=f'{self.datos["subdominio"]}.testserver',
+        )
+
+        with tenant_context(self.datos['tenant'].id):
+            self.assertFalse(
+                Auditoria.objects.filter(accion=Auditoria.AccionAuditoria.LOGIN).exists()
+            )

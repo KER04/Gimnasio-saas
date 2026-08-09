@@ -14,6 +14,7 @@ const NOMBRES_DE_ENTIDAD: Record<string, string> = {
   sedes: 'Sede',
   planes: 'Plan',
   autorizaciones_datos: 'Autorización de datos',
+  movimientos_inventario: 'Movimiento de inventario',
 };
 
 /** Y los campos igual: `precio_pagado` no es el nombre de nada. */
@@ -26,6 +27,10 @@ const NOMBRES_DE_CAMPO: Record<string, string> = {
   autorizacion_biometria: 'autorización biométrica',
   huellas_eliminadas: 'huellas eliminadas',
   usuario_plataforma: 'agente de soporte',
+  saldo_resultante: 'quedan',
+  motivo_descuento: 'motivo del descuento',
+  motivo_anulacion: 'motivo de la anulación',
+  membresias_canceladas: 'membresías canceladas',
 };
 
 /** Un cambio concreto, ya legible. */
@@ -71,6 +76,7 @@ export class Auditoria {
     { valor: 'eliminar', etiqueta: 'Eliminar' },
     { valor: 'autorizar', etiqueta: 'Autorizar' },
     { valor: 'login', etiqueta: 'Inicio de sesión' },
+    { valor: 'impersonar', etiqueta: 'Suplantación' },
   ];
 
   protected readonly filtros = this.fb.nonNullable.group({
@@ -125,6 +131,11 @@ export class Auditoria {
   // --- Lectura ---
 
   protected queCosa(entrada: EntradaAuditoria): string {
+    // Un inicio de sesión no es "Usuario #5": quién entró ya se lee en la
+    // línea de abajo, y repetirlo con un id no añade nada.
+    if (entrada.accion === 'login') {
+      return 'en el sistema';
+    }
     const nombre = NOMBRES_DE_ENTIDAD[entrada.entidad] ?? entrada.entidad;
     return entrada.entidad_id === null ? nombre : `${nombre} #${entrada.entidad_id}`;
   }

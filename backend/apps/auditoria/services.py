@@ -16,7 +16,8 @@ from django.db import connections
 
 def registrar_auditoria(
     *, tenant_id, usuario_id, sede_id, entidad, entidad_id, accion,
-    valor_anterior, valor_nuevo, usuario_plataforma_id=None, using='default',
+    valor_anterior, valor_nuevo, usuario_plataforma_id=None, ip=None,
+    using='default',
 ):
     """Inserta una fila en ``auditoria``.
 
@@ -26,6 +27,12 @@ def registrar_auditoria(
     restablecimiento de contraseña hecho desde el panel de soporte quedaría
     indistinguible de uno hecho por el propio gimnasio, que es justo la
     diferencia que importa cuando alguien pregunta quién tocó esa cuenta.
+
+    ``ip`` estaba en la tabla desde el principio y no la escribía nadie. En
+    un inicio de sesión es el dato más útil de la fila: distingue al empleado
+    que entra desde el mostrador del que entra desde su casa a las tres de la
+    madrugada. Es opcional porque en la mayoría de las operaciones no aporta
+    -quién y qué ya lo dicen las otras columnas-.
 
     Se hace con SQL directo (no ``Auditoria.objects.create()``) porque la
     columna ``id`` real es ``GENERATED ALWAYS AS IDENTITY`` -- Postgres
@@ -41,13 +48,14 @@ def registrar_auditoria(
             """
             INSERT INTO auditoria
                 (tenant_id, usuario_id, usuario_plataforma_id, sede_id, entidad,
-                 entidad_id, accion, valor_anterior, valor_nuevo)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
+                 entidad_id, accion, valor_anterior, valor_nuevo, ip)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::inet)
             """,
             [
                 tenant_id, usuario_id, usuario_plataforma_id,
                 sede_id, entidad, entidad_id, accion,
                 json.dumps(valor_anterior) if valor_anterior is not None else None,
                 json.dumps(valor_nuevo) if valor_nuevo is not None else None,
+                ip,
             ],
         )

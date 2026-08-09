@@ -20,6 +20,9 @@ from decimal import Decimal
 
 from django.db import DatabaseError, transaction
 
+from apps.auditoria.models import Auditoria
+from apps.auditoria.services import registrar_auditoria
+
 from .models import MovimientoInventario
 
 
@@ -108,4 +111,37 @@ def registrar_movimiento(
         raise InventarioError(_mensaje_limpio_postgres(exc)) from exc
 
     movimiento.refresh_from_db(using=using)
+
+    # RF-02. Un ajuste manual es la forma silenciosa de que desaparezca
+    # producto: se baja el stock "por merma" y no queda constancia de quién.
+    # Es el equivalente exacto de anular una venta, que sí se auditaba desde
+    # el principio, y estaba abierto.
+    #
+    # Fuera de la transacción de arriba a propósito: si la escritura de la
+    # traza fallara, no puede deshacer un movimiento de existencias que ya
+    # ocurrió. La traza acompaña al hecho, no lo condiciona.
+    registrar_auditoria(
+        tenant_id=tenant.id,
+        usuario_id=usuario.id,
+        sede_id=sede.id,
+        entidad='movimientos_inventario',
+        entidad_id=movimiento.id,
+        accion=(
+            Auditoria.AccionAuditoria.ACTUALIZAR
+            if tipo == MovimientoInventario.TipoMovimiento.AJUSTE_MANUAL
+            else Auditoria.AccionAuditoria.CREAR
+        ),
+        valor_anterior=None,
+        valor_nuevo={
+            'producto': producto.nombre,
+            'tipo': str(tipo),
+            'cantidad': str(cantidad),
+            # El saldo que queda: es lo que permite reconstruir la historia
+            # sin tener que sumar todos los movimientos anteriores.
+            'saldo_resultante': str(movimiento.saldo_resultante),
+            'motivo': motivo,
+        },
+        using=using,
+    )
+
     return movimiento

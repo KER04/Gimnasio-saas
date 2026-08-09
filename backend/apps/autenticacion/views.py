@@ -1,3 +1,5 @@
+import logging
+
 from django.db import connections
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -8,6 +10,8 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.auditoria.models import Auditoria
+from apps.auditoria.services import registrar_auditoria
 from apps.core.permissions import TienePermiso
 from apps.core.tenant import tenant_context
 from apps.core.throttling import (
@@ -124,6 +128,27 @@ def _transaccion_tenant_ya_abierta(tenant_id, using='default'):
     return valor == str(tenant_id)
 
 
+logger = logging.getLogger(__name__)
+
+
+def _ip_de(request):
+    """La IP del cliente, mirando primero la cabecera del proxy.
+
+    Detrás de un PaaS todas las peticiones llegan desde la IP interna del
+    proxy, así que sin leer `X-Forwarded-For` la traza registraría siempre la
+    misma dirección y el dato no valdría para nada. Se toma la PRIMERA de la
+    lista, que es la del cliente original.
+
+    Es un dato informativo, no una credencial: la cabecera la puede falsear
+    quien llame directamente. Sirve para responder "¿desde dónde entró?" con
+    lo que hay, no para decidir nada.
+    """
+    reenviada = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if reenviada:
+        return reenviada.split(',')[0].strip()
+    return request.META.get('REMOTE_ADDR')
+
+
 class LoginView(MensajeThrottleEnEspanolMixin, TokenObtainPairView):
     """Login: devuelve access, refresh y los datos del usuario.
 
@@ -181,10 +206,59 @@ class LoginView(MensajeThrottleEnEspanolMixin, TokenObtainPairView):
         request.tenant_id = tenant.id
 
         if _transaccion_tenant_ya_abierta(tenant.id):
-            return super().post(request, *args, **kwargs)
+            respuesta = super().post(request, *args, **kwargs)
+            self._anotar_en_auditoria(request, tenant, respuesta)
+            return respuesta
 
         with tenant_context(tenant.id):
-            return super().post(request, *args, **kwargs)
+            respuesta = super().post(request, *args, **kwargs)
+            # DENTRO del contexto: `auditoria` tiene RLS, y fuera de la
+            # transacción que fija `app.tenant_id` el INSERT no pasaría.
+            self._anotar_en_auditoria(request, tenant, respuesta)
+            return respuesta
+
+    @staticmethod
+    def _anotar_en_auditoria(request, tenant, respuesta):
+        """Deja constancia de un inicio de sesión (RF-02).
+
+        La acción ``login`` existía en el modelo desde el principio y no la
+        escribía nadie, así que no había forma de saber quién entró al sistema
+        ni cuándo. Con la IP, además, se distingue al empleado que entra desde
+        el mostrador del que entra desde su casa de madrugada.
+
+        Solo los intentos CORRECTOS. Un fallo no dice gran cosa —lo más
+        habitual es una contraseña mal tecleada— y la fuerza bruta ya la corta
+        el limitador de intentos, que es la defensa de verdad. Anotar cada
+        error llenaría la traza de ruido y enterraría lo que sí importa.
+
+        Nunca revienta el login: si la traza falla, el usuario entra igual.
+        Cambiar eso significaría que un problema al escribir un registro deja
+        al gimnasio sin poder abrir.
+        """
+        if respuesta.status_code != 200:
+            return
+
+        try:
+            correo = (request.data.get('correo') or '').strip().lower()
+            usuario = Usuario.objects.filter(correo__iexact=correo).only('id').first()
+            if usuario is None:
+                return
+
+            registrar_auditoria(
+                tenant_id=tenant.id,
+                usuario_id=usuario.id,
+                # Un inicio de sesión no ocurre en una sede: se elige después.
+                sede_id=None,
+                entidad='usuarios',
+                entidad_id=usuario.id,
+                accion=Auditoria.AccionAuditoria.LOGIN,
+                valor_anterior=None,
+                valor_nuevo=None,
+                ip=_ip_de(request),
+            )
+        except Exception:  # noqa: BLE001
+            logger.warning('No se pudo registrar el inicio de sesión en auditoría.',
+                           exc_info=True)
 
 
 class RegisterView(MensajeThrottleEnEspanolMixin, generics.CreateAPIView):
