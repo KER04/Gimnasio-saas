@@ -115,7 +115,10 @@
     </form>
   }
 
-  <div class="flex flex-wrap items-center justify-between gap-3">
+  <!-- Barra de filtros: recuento a la izquierda, filtro a la derecha, sobre
+       tarjeta. Igual en sedes, membresías y lectores, para que el mismo gesto
+       esté siempre en el mismo sitio. -->
+  <div class="card-base px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
     <p class="text-sm text-on-surface-variant">
       {{ sedesVisibles().length }} {{ sedesVisibles().length === 1 ? 'sede' : 'sedes' }}
     </p>

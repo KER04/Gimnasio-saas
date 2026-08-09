@@ -1,5 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime } from 'rxjs';
 
 import { AuditoriaService, EntradaAuditoria } from '../../core/services/auditoria.service';
 
@@ -61,6 +63,7 @@ export interface CambioLegible {
 export class Auditoria {
   private readonly servicio = inject(AuditoriaService);
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly entradas = signal<EntradaAuditoria[]>([]);
   protected readonly total = signal(0);
@@ -87,8 +90,36 @@ export class Auditoria {
 
   protected readonly hayMas = computed(() => this.entradas().length < this.total());
 
+  /**
+   * Espejo en señal de los filtros.
+   *
+   * `FormControl.value` NO es reactivo: un `computed` que lo leyera directo
+   * no se invalidaría al cambiar el formulario y "Limpiar" aparecería o
+   * desaparecería a destiempo. Ya pasó en el alta de clientes con el plan
+   * seleccionado; aquí se evita desde el principio.
+   */
+  private readonly valores = toSignal(this.filtros.valueChanges, {
+    initialValue: this.filtros.getRawValue(),
+  });
+
+  /** Solo se ofrece "Limpiar" cuando hay algo que limpiar. */
+  protected readonly hayFiltros = computed(() => {
+    const v = this.valores();
+    return Boolean(v.desde || v.hasta || v.accion);
+  });
+
   constructor() {
     this.cargar();
+
+    // Sin botón: elegir un filtro YA es la orden. Un "Filtrar" aparte obliga
+    // a un segundo gesto para decir lo que el primero ya decía, y deja la
+    // pantalla enseñando algo que no corresponde a lo que se ve marcado.
+    //
+    // Con espera: las fechas se escriben dígito a dígito y sin ella cada
+    // tecla lanzaría una consulta, la mayoría de rangos imposibles.
+    this.filtros.valueChanges
+      .pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cargar(1));
   }
 
   protected cargar(pagina = 1): void {
@@ -115,17 +146,13 @@ export class Auditoria {
     });
   }
 
-  protected aplicarFiltros(): void {
-    this.cargar(1);
-  }
-
   protected verMas(): void {
     this.cargar(this.pagina() + 1);
   }
 
   protected limpiar(): void {
+    // No hace falta recargar a mano: el reset dispara `valueChanges`.
     this.filtros.reset({ desde: '', hasta: '', accion: '' });
-    this.cargar(1);
   }
 
   // --- Lectura ---

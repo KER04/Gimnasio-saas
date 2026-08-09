@@ -138,7 +138,12 @@
     </div>
   }
 
-  <div class="flex items-center justify-between gap-3">
+  <!-- Con su recuento y el filtro a la DERECHA, como sedes y membresías.
+       Estaba suelto a la izquierda y era la única pantalla que lo ponía ahí. -->
+  <div class="card-base px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-on-surface-variant">
+      {{ lectoresVisibles().length }} {{ lectoresVisibles().length === 1 ? 'lector' : 'lectores' }}
+    </p>
     <app-filtro-estado [(valor)]="filtro" etiquetaInactivos="Fuera de servicio" />
   </div>
 

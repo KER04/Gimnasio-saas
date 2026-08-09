@@ -7,8 +7,9 @@
     </p>
   </div>
 
-  <form class="card-base p-4 sm:p-5 grid gap-3 sm:grid-cols-4 sm:items-end"
-        [formGroup]="filtros" (ngSubmit)="aplicarFiltros()">
+  <!-- Sin botón de filtrar: elegir una opción ya es la orden. Solo queda
+       "Limpiar", y únicamente cuando hay algo que limpiar. -->
+  <form class="card-base p-4 sm:p-5 grid gap-3 sm:grid-cols-4 sm:items-end" [formGroup]="filtros">
     <div>
       <label for="desde" class="block text-sm font-medium text-on-surface mb-1">Desde</label>
       <input id="desde" type="date" class="field-input" formControlName="desde" />
@@ -25,9 +26,10 @@
         }
       </select>
     </div>
-    <div class="flex gap-2">
-      <button type="submit" class="btn-primary flex-1">Filtrar</button>
-      <button type="button" class="btn-secondary" (click)="limpiar()">Limpiar</button>
+    <div class="flex items-end">
+      @if (hayFiltros()) {
+        <button type="button" class="btn-secondary w-full" (click)="limpiar()">Limpiar</button>
+      }
     </div>
     <p class="sm:col-span-4 text-xs text-on-surface-variant">
       Sin fechas se muestran los últimos 30 días.

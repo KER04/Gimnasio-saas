@@ -24,7 +24,7 @@
 
   <div [class]="panelAbierto() ? 'grid gap-5 lg:grid-cols-[1fr_360px]' : 'grid gap-5'">
     <div class="flex flex-col gap-5 min-w-0">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="card-base px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-on-surface-variant">
           {{ planesVisibles().length }} {{ planesVisibles().length === 1 ? 'plan' : 'planes' }}
         </p>
