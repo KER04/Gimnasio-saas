@@ -168,47 +168,75 @@
   } @else {
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       @for (lector of lectoresVisibles(); track lector.id) {
-        <div class="card-base p-4 flex flex-col gap-3">
+        <div class="card-base p-4 flex flex-col gap-3.5">
+          <!-- Nombre con su icono y el estado a la derecha: de un vistazo se
+               ve cuál es y si está en servicio, que es lo que se viene a
+               mirar a esta pantalla. -->
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <p class="text-sm font-medium text-on-surface">{{ lector.nombre }}</p>
-              <p class="text-xs text-on-surface-variant">{{ lector.sede_nombre }}</p>
+            <div class="min-w-0 flex items-center gap-2">
+              <span class="material-symbols-outlined text-[20px] shrink-0 text-primary"
+                    aria-hidden="true">desktop_windows</span>
+              <p class="text-headline-md text-on-surface truncate">{{ lector.nombre }}</p>
             </div>
             @if (lector.activo) {
-              <span class="badge-success">En servicio</span>
+              <span class="badge-success shrink-0">En servicio</span>
             } @else {
-              <span class="badge-neutral">Fuera de servicio</span>
+              <span class="badge-neutral shrink-0">Fuera de servicio</span>
             }
           </div>
 
-          <dl class="text-xs text-on-surface-variant flex flex-col gap-1">
-            <div class="flex justify-between gap-2">
-              <dt>Equipo</dt>
-              <dd class="text-on-surface text-right break-all">{{ lector.identificador }}</dd>
+          <p class="flex items-center gap-1.5 text-sm text-on-surface-variant -mt-1.5">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">location_on</span>
+            {{ lector.sede_nombre }}
+          </p>
+
+          <!-- Los datos técnicos en su propio bloque, con la etiqueta ENCIMA
+               del valor. Antes iban etiqueta-izquierda y valor-derecha, y con
+               un identificador largo la fila se partía y quedaba ilegible. -->
+          <dl class="rounded-lg bg-secondary-container/40 p-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <div class="min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">Equipo</dt>
+              <dd class="text-sm text-on-surface break-all">{{ lector.identificador }}</dd>
             </div>
-            <div class="flex justify-between gap-2">
-              <dt>Modelo</dt>
-              <dd class="text-on-surface text-right">{{ lector.modelo }}</dd>
+            <div class="min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">Modelo</dt>
+              <dd class="text-sm text-on-surface">{{ lector.modelo }}</dd>
             </div>
-            <div class="flex justify-between gap-2">
-              <dt>Última conexión</dt>
-              <dd class="text-on-surface text-right">{{ sincronizacion(lector) }}</dd>
+            <div class="col-span-2 min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">
+                Última conexión
+              </dt>
+              <dd class="text-sm text-on-surface">{{ sincronizacion(lector) }}</dd>
             </div>
           </dl>
 
-          <div class="flex flex-wrap gap-2 mt-auto pt-1">
-            <button type="button" class="btn-secondary" (click)="abrirEdicion(lector)">Editar</button>
+          <div class="flex items-center gap-2 mt-auto">
             @if (lector.activo) {
-              <button type="button" class="btn-secondary" [disabled]="ocupadoId() !== null"
+              <button type="button" class="btn-secondary flex-1" (click)="abrirEdicion(lector)">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
+                Editar
+              </button>
+              <button type="button" class="btn-secondary flex-1" [disabled]="ocupadoId() !== null"
                       (click)="pedirRegeneracion(lector)">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">key</span>
                 Clave nueva
               </button>
-              <button type="button" class="btn-danger" [disabled]="ocupadoId() !== null"
+              <!-- Dar de baja, solo el icono: es la acción destructiva y no
+                   debe competir en tamaño con las dos que se usan a diario.
+                   El aria-label dice lo que el texto ya no dice. -->
+              <button type="button" class="btn-icon shrink-0 text-danger-text"
+                      [disabled]="ocupadoId() !== null"
+                      [attr.aria-label]="'Dar de baja ' + lector.nombre"
+                      title="Dar de baja"
                       (click)="desactivar(lector)">
-                Dar de baja
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
               </button>
             } @else {
-              <button type="button" class="btn-primary" [disabled]="ocupadoId() !== null"
+              <button type="button" class="btn-secondary" (click)="abrirEdicion(lector)">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
+                Editar
+              </button>
+              <button type="button" class="btn-primary flex-1" [disabled]="ocupadoId() !== null"
                       (click)="reactivar(lector)">
                 Volver a poner en servicio
               </button>
