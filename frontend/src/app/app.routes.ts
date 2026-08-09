@@ -143,6 +143,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/sedes/sedes').then((m) => m.SedesGestion),
       },
       {
+        path: 'auditoria',
+        loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),
+      },
+      {
         path: 'lectores',
         loadComponent: () => import('./features/lectores/lectores').then((m) => m.Lectores),
       },

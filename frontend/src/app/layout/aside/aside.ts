@@ -74,6 +74,10 @@ const GRUPOS: GrupoNav[] = [
       // Mismo permiso que sedes: registrar un lector es decidir qué equipo
       // controla una puerta, que es configuración de la instalación.
       { id: 'lectores', ruta: '/lectores', etiqueta: 'Lectores de huella', permiso: 'config.sedes' },
+      // Permiso propio y no `config.usuarios`: leer la traza no es administrar
+      // cuentas, y quien lleva la contabilidad debe poder consultarla sin
+      // poder además crear usuarios ni cambiarles la contraseña.
+      { id: 'auditoria', ruta: '/auditoria', etiqueta: 'Auditoría', permiso: 'config.auditoria' },
     ],
   },
 ];

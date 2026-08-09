@@ -55,7 +55,8 @@ class AprovisionamientoError(Exception):
 # Los 4 roles del sistema, en el orden en que se crean.
 ROLES_SISTEMA = ('administrador', 'administrador_sede', 'recepcionista', 'entrenador')
 
-# Catálogo completo (19 permisos, sección 19 del .sql / apps.core migración 0001).
+# Catálogo completo (20 permisos: los 19 de la sección 19 del .sql /
+# apps.core migración 0001, más `config.auditoria`, que añadió la 0005).
 TODOS_LOS_PERMISOS = (
     'clientes.ver', 'clientes.gestionar', 'clientes.biometria',
     'ventas.registrar', 'ventas.anular', 'ventas.descuento',
@@ -65,14 +66,14 @@ TODOS_LOS_PERMISOS = (
     'membresias.gestionar',
     'asistencia.autorizar',
     'medidas.gestionar', 'rutinas.gestionar',
-    'config.sedes', 'config.usuarios', 'config.planes',
+    'config.sedes', 'config.usuarios', 'config.planes', 'config.auditoria',
 )
-assert len(TODOS_LOS_PERMISOS) == 19
+assert len(TODOS_LOS_PERMISOS) == 20
 
 # Permisos por rol (§2.1). Decisiones de interpretación, documentadas porque
 # los requisitos solo detallan EXPLÍCITAMENTE la exclusión del recepcionista:
 #
-# - administrador (dueño): los 19, sin excepción -- "todas las sedes...
+# - administrador (dueño): los 20, sin excepción -- "todas las sedes...
 #   configuración, sedes, usuarios, precios, reportes consolidados, costos y
 #   utilidad".
 # - administrador_sede: todo lo operativo de SU sede, salvo config.sedes y
@@ -93,7 +94,10 @@ PERMISOS_POR_ROL = {
     'administrador': TODOS_LOS_PERMISOS,
     'administrador_sede': tuple(
         codigo for codigo in TODOS_LOS_PERMISOS
-        if codigo not in ('config.sedes', 'config.usuarios')
+        # `config.auditoria` fuera por el mismo motivo que `config.usuarios`:
+        # la traza dice lo que hace el personal, y el administrador de sede es
+        # parte de ese personal. Vigilarse a uno mismo no es vigilar.
+        if codigo not in ('config.sedes', 'config.usuarios', 'config.auditoria')
     ),
     'recepcionista': (
         'clientes.ver', 'clientes.gestionar', 'clientes.biometria',

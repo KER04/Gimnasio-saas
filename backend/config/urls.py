@@ -35,6 +35,8 @@ urlpatterns = [
     path('api/', include('apps.inventario.urls')),
     # /api/reportes/... (RF-08): caja, ventas y productos. Solo agregados.
     path('api/', include('apps.reportes.urls')),
+    # La traza de auditoría, solo lectura (RF-02).
+    path('api/', include('apps.auditoria.urls')),
     # /api/ejercicios/, /api/rutinas/ y /api/fichas-medidas/ (RF-12).
     path('api/', include('apps.entrenamiento.urls')),
     # Panel del PROVEEDOR (no de un gimnasio): /api/plataforma/...

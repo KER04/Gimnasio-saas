@@ -1,0 +1,128 @@
+<div class="flex flex-col gap-5">
+  <div class="rounded-xl bg-primary px-5 py-5 sm:px-6">
+    <h1 class="text-headline-lg-mobile sm:text-headline-lg text-on-primary">Auditoría</h1>
+    <p class="mt-1 text-body-md text-primary-fixed max-w-prose">
+      Quién hizo qué y cuándo. Anulaciones, autorizaciones de ingreso, cambios de contraseña y
+      todo lo que el sistema registra.
+    </p>
+  </div>
+
+  <form class="card-base p-4 sm:p-5 grid gap-3 sm:grid-cols-4 sm:items-end"
+        [formGroup]="filtros" (ngSubmit)="aplicarFiltros()">
+    <div>
+      <label for="desde" class="block text-sm font-medium text-on-surface mb-1">Desde</label>
+      <input id="desde" type="date" class="field-input" formControlName="desde" />
+    </div>
+    <div>
+      <label for="hasta" class="block text-sm font-medium text-on-surface mb-1">Hasta</label>
+      <input id="hasta" type="date" class="field-input" formControlName="hasta" />
+    </div>
+    <div>
+      <label for="accion" class="block text-sm font-medium text-on-surface mb-1">Acción</label>
+      <select id="accion" class="field-input" formControlName="accion">
+        @for (a of acciones; track a.valor) {
+          <option [value]="a.valor">{{ a.etiqueta }}</option>
+        }
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn-primary flex-1">Filtrar</button>
+      <button type="button" class="btn-secondary" (click)="limpiar()">Limpiar</button>
+    </div>
+    <p class="sm:col-span-4 text-xs text-on-surface-variant">
+      Sin fechas se muestran los últimos 30 días.
+    </p>
+  </form>
+
+  @if (error(); as texto) {
+    <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2" role="alert">{{ texto }}</p>
+  }
+
+  @if (cargando() && entradas().length === 0) {
+    <div class="card-base p-8 text-center text-sm text-on-surface-variant">Cargando…</div>
+  } @else if (entradas().length === 0) {
+    <div class="card-base p-8 flex flex-col items-center gap-2 text-center">
+      <span class="flex items-center justify-center size-12 rounded-full
+                   bg-surface-container-high text-on-surface-variant" aria-hidden="true">
+        <span class="material-symbols-outlined">history</span>
+      </span>
+      <p class="text-sm text-on-surface">No hay nada registrado con esos filtros.</p>
+      <p class="text-xs text-on-surface-variant">Prueba a ampliar el rango de fechas.</p>
+    </div>
+  } @else {
+    <div class="card-base overflow-hidden">
+      <p class="bg-secondary-container/40 px-4 py-2.5 text-xs text-on-surface-variant">
+        {{ entradas().length }} de {{ total() }} registro(s)
+      </p>
+
+      <ul class="p-2 flex flex-col gap-1">
+        @for (e of entradas(); track e.id) {
+          <li class="rounded-lg px-3 py-3 even:bg-surface-container-low">
+            <div class="flex items-start gap-3">
+              <span class="flex items-center justify-center size-9 shrink-0 rounded-full text-xs font-semibold"
+                    [class.bg-warning-bg]="e.es_soporte"
+                    [class.text-warning-text]="e.es_soporte"
+                    [class.bg-surface-container-high]="!e.es_soporte"
+                    [class.text-on-surface-variant]="!e.es_soporte"
+                    aria-hidden="true">
+                @if (e.es_soporte) {
+                  <span class="material-symbols-outlined text-[18px]">support_agent</span>
+                } @else {
+                  {{ iniciales(e.usuario_nombre) }}
+                }
+              </span>
+
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span [class]="claseAccion(e.accion)">{{ e.accion_nombre }}</span>
+                  <span class="text-sm font-medium text-on-surface">{{ queCosa(e) }}</span>
+                </div>
+
+                <p class="text-xs text-on-surface-variant mt-1">
+                  <!-- Un usuario eliminado deja de tener nombre y la traza le
+                       sobrevive: se dice, en vez de enseñar un hueco. -->
+                  {{ e.usuario_nombre ?? 'Usuario eliminado' }}
+                  @if (e.sede_nombre) { · {{ e.sede_nombre }} }
+                  · {{ cuando(e.fecha_hora) }}
+                  @if (e.ip) { · {{ e.ip }} }
+                </p>
+
+                <!-- Qué cambió, en cristiano. Nunca el JSON en crudo: leerlo
+                     cuesta lo mismo que entrar a la base de datos, que es de
+                     lo que veníamos. -->
+                @if (cambios(e); as lista) {
+                  @if (lista.length > 0) {
+                    <ul class="mt-2 flex flex-col gap-0.5">
+                      @for (c of lista; track c.campo) {
+                        <li class="text-xs">
+                          <span class="text-on-surface-variant">{{ c.campo }}:</span>
+                          @if (c.antes !== null) {
+                            <span class="text-danger-text line-through">{{ c.antes }}</span>
+                          }
+                          @if (c.antes !== null && c.despues !== null) {
+                            <span class="text-on-surface-variant mx-1">→</span>
+                          }
+                          @if (c.despues !== null) {
+                            <span class="text-success-text">{{ c.despues }}</span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (hayMas()) {
+        <button type="button" [disabled]="cargando()" (click)="verMas()"
+                class="block w-full px-4 pb-3 pt-1 text-center text-xs font-medium text-primary
+                       transition-colors hover:bg-surface-container-low">
+          {{ cargando() ? 'Cargando…' : 'Ver más' }}
+        </button>
+      }
+    </div>
+  }
+</div>
