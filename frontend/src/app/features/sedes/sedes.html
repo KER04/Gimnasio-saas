@@ -137,45 +137,65 @@
   } @else {
     <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
       @for (s of sedesVisibles(); track s.id) {
-        <div class="card-base p-4 sm:p-5 flex flex-col gap-3" [class.opacity-60]="!s.activa">
+        <div class="card-base p-4 flex flex-col gap-3.5" [class.opacity-60]="!s.activa">
+          <!-- Nombre con icono y estado a la derecha, igual que en lectores:
+               las dos pantallas listan instalaciones y se leen igual. -->
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
+            <div class="min-w-0 flex items-center gap-2">
+              <span class="material-symbols-outlined text-[20px] shrink-0 text-primary"
+                    aria-hidden="true">store</span>
               <h2 class="text-headline-md text-on-surface truncate">{{ s.nombre }}</h2>
-              <p class="text-sm text-on-surface-variant">{{ s.direccion }}</p>
             </div>
-            <span [class]="s.activa ? 'badge-success' : 'badge-neutral'">
+            <span [class]="s.activa ? 'badge-success shrink-0' : 'badge-neutral shrink-0'">
               {{ s.activa ? 'Abierta' : 'Cerrada' }}
             </span>
           </div>
 
-          <dl class="text-sm flex flex-col gap-1 border-t border-outline-variant pt-3">
-            <div class="flex justify-between gap-2">
-              <dt class="text-on-surface-variant">Teléfono</dt>
-              <dd class="text-on-surface">{{ s.telefono || '—' }}</dd>
+          <p class="flex items-start gap-1.5 text-sm text-on-surface-variant -mt-1.5">
+            <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5"
+                  aria-hidden="true">location_on</span>
+            <span class="min-w-0">{{ s.direccion }}</span>
+          </p>
+
+          <!-- Los datos en su bloque, etiqueta encima del valor. Un NIT o un
+               teléfono largo partía la fila cuando iban enfrentados. -->
+          <dl class="rounded-lg bg-secondary-container/40 p-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <div class="min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">Teléfono</dt>
+              <dd class="text-sm text-on-surface break-all">{{ s.telefono || '—' }}</dd>
             </div>
-            <div class="flex justify-between gap-2">
-              <dt class="text-on-surface-variant">NIT</dt>
-              <dd class="text-on-surface">{{ s.nit || '—' }}</dd>
+            <div class="min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">NIT</dt>
+              <dd class="text-sm text-on-surface break-all">{{ s.nit || '—' }}</dd>
             </div>
-            <div class="flex justify-between gap-2">
-              <dt class="text-on-surface-variant">Prefijo de recibos</dt>
-              <dd class="text-on-surface font-mono">{{ s.prefijo_comprobante }}</dd>
+            <div class="col-span-2 min-w-0">
+              <dt class="text-[11px] uppercase tracking-wide text-on-surface-variant">
+                Prefijo de recibos
+              </dt>
+              <dd class="text-sm text-on-surface font-mono">{{ s.prefijo_comprobante }}</dd>
             </div>
           </dl>
 
-          <div class="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-3">
-            <button type="button" class="btn-secondary" [disabled]="ocupadoId() === s.id"
+          <div class="flex items-center gap-2 mt-auto">
+            <button type="button" class="btn-secondary flex-1" [disabled]="ocupadoId() === s.id"
                     (click)="abrirEdicion(s)">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
               Editar
             </button>
             @if (s.activa) {
-              <button type="button" class="text-sm text-on-surface-variant hover:text-danger-text px-2"
-                      [disabled]="ocupadoId() === s.id" (click)="cerrar(s)">
-                Cerrar sede
+              <!-- Cerrar es la acción destructiva: icono, como dar de baja un
+                   lector. Antes era un enlace gris que se confundía con texto
+                   y no se distinguía de Editar hasta pasar el ratón. -->
+              <button type="button" class="btn-icon shrink-0 text-danger-text"
+                      [disabled]="ocupadoId() === s.id"
+                      [attr.aria-label]="'Cerrar la sede ' + s.nombre"
+                      title="Cerrar sede"
+                      (click)="cerrar(s)">
+                <span class="material-symbols-outlined" aria-hidden="true">block</span>
               </button>
             } @else {
-              <button type="button" class="text-sm text-primary hover:underline px-2"
-                      [disabled]="ocupadoId() === s.id" (click)="reabrir(s)">
+              <button type="button" class="btn-primary flex-1" [disabled]="ocupadoId() === s.id"
+                      (click)="reabrir(s)">
                 Reabrir
               </button>
             }
