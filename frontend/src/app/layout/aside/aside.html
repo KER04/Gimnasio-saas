@@ -11,9 +11,12 @@
        la alinea exactamente con la barra superior de la columna de la
        derecha, para que las dos cabeceras compartan línea de base. -->
   <div class="flex h-[var(--height-header)] shrink-0 items-center gap-3 px-2">
-    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
-      <span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>
-    </span>
+    <!-- El isotipo de Trainess. Sin el círculo morado que tenía antes: el
+         logo ya trae su propia forma y encerrarlo en otra le quita fuerza.
+         El nombre de al lado sigue siendo el del GIMNASIO -- la marca del
+         producto acompaña, no sustituye a la del cliente. -->
+    <img src="/trainess-isotipo.png" alt="Trainess"
+         class="size-10 shrink-0 object-contain" />
     <div class="min-w-0">
       <p class="truncate font-display text-lg font-bold leading-tight text-primary">
         {{ authService.nombreGimnasio() ?? '···' }}
