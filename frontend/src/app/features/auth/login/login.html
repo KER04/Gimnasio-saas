@@ -1,50 +1,42 @@
 <!-- Dos columnas en escritorio; en móvil solo el formulario, con una cabecera
      compacta. El panel de marca es acompañamiento: quien entra desde el móvil
      del mostrador quiere teclear y pasar, no leer argumentos de venta. -->
-<div class="min-h-screen w-full grid lg:grid-cols-[1.1fr_1fr] bg-surface">
-  <!-- ===================== MARCA ===================== -->
-  <div class="hidden lg:flex flex-col justify-between bg-primary px-10 py-12 xl:px-14">
-    <!-- La marca del PRODUCTO, no la del gimnasio: aquí todavía no se sabe
-         quién está entrando. Antes decía "Mi Gimnasio" a fuego, que se veía
-         correcto solo porque así se llama el gimnasio de pruebas.
-
-         En vertical y grande: esta es la única pantalla donde la marca es la
-         protagonista, y en pequeño al lado del texto no se leía el símbolo.
-         Dentro de la aplicación vuelve a su tamaño discreto. -->
-    <!-- El logo COMPLETO, en su versión para fondo oscuro.
-         Una sola imagen en vez del símbolo más el nombre escrito aparte: así
-         no hay nada que alinear y el conjunto conserva las proporciones que
-         le dio el diseñador.
-         La variante clara existe porque la mitad del logo original es casi
-         negro -la palabra TRAIN y los discos- y sobre este morado se hundía
-         hasta dejar un "ESS" flotando. -->
-    <img src="/trainess-completo-claro.png" alt="Trainess · Gym management software"
+<div class="min-h-screen w-full grid lg:grid-cols-[1.1fr_1fr] bg-surface lg:bg-primary">
+  <!-- ===================== MARCA =====================
+       Panel CLARO y morado al otro lado, al revés de como estaba.
+       El motivo es el logo: casi la mitad de sus píxeles son negros -la
+       palabra TRAIN y los discos de la mancuerna-, así que sobre morado se
+       hundía. Recolorearlo a blanco automáticamente lo dejaba peor: los
+       degradados de los discos se ensuciaban. Sobre fondo claro el logo se
+       lee tal como lo entregó el diseñador, sin retocar nada. -->
+  <div class="hidden lg:flex flex-col justify-between bg-surface-container-lowest px-10 py-12 xl:px-14">
+    <img src="/trainess-completo.png" alt="Trainess · Gym management software"
          class="w-64 xl:w-80 object-contain" />
 
     <div class="max-w-xl">
-      <h1 class="font-display text-4xl xl:text-5xl font-extrabold leading-tight text-on-primary">
+      <h1 class="font-display text-4xl xl:text-5xl font-extrabold leading-tight text-on-surface">
         Sistema de gestión para gimnasios
       </h1>
-      <p class="mt-4 text-body-lg text-primary-fixed">
+      <p class="mt-4 text-body-lg text-on-surface-variant">
         Socios, membresías, caja e inventario en un solo sitio. Cada movimiento queda registrado y cuadrado.
       </p>
 
       <div class="mt-10 grid gap-4 sm:grid-cols-3">
         @for (c of caracteristicas; track c.titulo) {
-          <!-- `primary-container` sobre `primary`: mismo tono, un escalón más
-               claro. Da relieve sin introducir un color nuevo. -->
-          <div class="rounded-xl bg-primary-container/60 p-4 flex flex-col gap-2">
-            <span class="flex size-9 items-center justify-center rounded-lg bg-primary-fixed text-on-primary-fixed">
+          <!-- Lavanda suave sobre blanco: el mismo recurso que usan las
+               cabeceras de tarjeta en el resto de la aplicación. -->
+          <div class="rounded-xl bg-secondary-container/40 p-4 flex flex-col gap-2">
+            <span class="flex size-9 items-center justify-center rounded-lg bg-primary text-on-primary">
               <span class="material-symbols-outlined" aria-hidden="true">{{ c.icono }}</span>
             </span>
-            <p class="font-display text-sm font-bold text-on-primary">{{ c.titulo }}</p>
-            <p class="text-xs leading-relaxed text-primary-fixed">{{ c.texto }}</p>
+            <p class="font-display text-sm font-bold text-on-surface">{{ c.titulo }}</p>
+            <p class="text-xs leading-relaxed text-on-surface-variant">{{ c.texto }}</p>
           </div>
         }
       </div>
     </div>
 
-    <p class="font-mono text-[11px] uppercase tracking-widest text-primary-fixed">
+    <p class="font-mono text-[11px] uppercase tracking-widest text-on-surface-variant">
       Desarrollado por {{ desarrolladoPor }}
     </p>
   </div>
