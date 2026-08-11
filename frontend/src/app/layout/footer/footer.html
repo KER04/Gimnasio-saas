@@ -1,14 +1,10 @@
 <!-- Sin línea de separación: el pie se distingue por su color, igual que el
-     aside y el header. `bg-surface-container-lowest` y no `bg-white`: es el
-     mismo blanco, pero por el token que usan los otros dos, así un cambio de
-     paleta no deja el pie descolgado. -->
+     aside y el header. -->
 <footer class="bg-surface-container-lowest px-4 py-4 text-center md:px-6">
-  <!-- El gimnasio primero y Trainess detrás, en gris: dentro de la aplicación
-       la casa es del cliente. La marca del producto acompaña, no compite. -->
   <p class="text-xs text-on-surface-variant">
-    &copy; {{ anio }} {{ authService.nombreGimnasio() ?? 'Gimnasio' }}. Todos los derechos reservados.
+    &copy; {{ anio }}
+    <span class="font-display font-semibold tracking-tight text-primary">Trainess</span>
     <span class="mx-1 opacity-40">·</span>
-    <span class="font-display font-semibold tracking-tight">Trainess</span>
-    <span class="opacity-70">Software de gestión para gimnasios</span>
+    Software de gestión para gimnasios
   </p>
 </footer>
