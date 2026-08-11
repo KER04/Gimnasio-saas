@@ -3,7 +3,12 @@
      mismo blanco, pero por el token que usan los otros dos, así un cambio de
      paleta no deja el pie descolgado. -->
 <footer class="bg-surface-container-lowest px-4 py-4 text-center md:px-6">
-  <p class="text-xs text-neutral-400">
+  <!-- El gimnasio primero y Trainess detrás, en gris: dentro de la aplicación
+       la casa es del cliente. La marca del producto acompaña, no compite. -->
+  <p class="text-xs text-on-surface-variant">
     &copy; {{ anio }} {{ authService.nombreGimnasio() ?? 'Gimnasio' }}. Todos los derechos reservados.
+    <span class="mx-1 opacity-40">·</span>
+    <span class="font-display font-semibold tracking-tight">Trainess</span>
+    <span class="opacity-70">Software de gestión para gimnasios</span>
   </p>
 </footer>

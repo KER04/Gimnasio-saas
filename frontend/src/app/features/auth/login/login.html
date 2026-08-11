@@ -4,13 +4,19 @@
 <div class="min-h-screen w-full grid lg:grid-cols-[1.1fr_1fr] bg-surface">
   <!-- ===================== MARCA ===================== -->
   <div class="hidden lg:flex flex-col justify-between bg-primary px-10 py-12 xl:px-14">
+    <!-- La marca del PRODUCTO, no la del gimnasio: aquí todavía no se sabe
+         quién está entrando. Antes decía "Mi Gimnasio" a fuego, que se veía
+         correcto solo porque así se llama el gimnasio de pruebas. -->
     <div class="flex items-center gap-3">
-      <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-on-primary text-primary">
-        <span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>
-      </span>
+      <img src="/trainess-isotipo.png" alt="" aria-hidden="true"
+           class="size-12 shrink-0 object-contain" />
       <div>
-        <p class="font-display text-xl font-bold leading-tight text-on-primary">Mi Gimnasio</p>
-        <p class="font-mono text-[11px] uppercase tracking-widest text-primary-fixed">Panel de gestión</p>
+        <p class="font-display text-xl font-bold leading-tight tracking-tight text-on-primary">
+          TRAINESS
+        </p>
+        <p class="font-mono text-[11px] uppercase tracking-widest text-primary-fixed">
+          Gym management software
+        </p>
       </div>
     </div>
 
@@ -46,11 +52,10 @@
   <div class="flex items-center justify-center px-4 py-10 sm:px-8">
     <div class="w-full max-w-md">
       <!-- Cabecera de marca solo en móvil, donde el panel morado no se ve. -->
-      <div class="lg:hidden mb-6 flex items-center justify-center gap-3">
-        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>
-        </span>
-        <p class="font-display text-lg font-bold text-primary">Mi Gimnasio</p>
+      <div class="lg:hidden mb-6 flex items-center justify-center gap-2.5">
+        <img src="/trainess-isotipo.png" alt="" aria-hidden="true"
+             class="size-10 shrink-0 object-contain" />
+        <p class="font-display text-lg font-bold tracking-tight text-primary">TRAINESS</p>
       </div>
 
       <div class="card-base p-6 sm:p-8">
