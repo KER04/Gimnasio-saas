@@ -11,14 +11,19 @@
          En vertical y grande: esta es la única pantalla donde la marca es la
          protagonista, y en pequeño al lado del texto no se leía el símbolo.
          Dentro de la aplicación vuelve a su tamaño discreto. -->
-    <div class="flex flex-col items-start gap-3">
+    <div class="flex flex-col items-start gap-4">
       <img src="/trainess-isotipo.png" alt="Trainess"
-           class="w-40 xl:w-48 object-contain" />
-      <div>
+           class="w-44 xl:w-52 object-contain" />
+      <!-- `pl-1` corrige la alineación ÓPTICA: la T del símbolo es inclinada,
+           así que su base entra hacia la derecha mientras el trazo superior
+           sobresale a la izquierda. Alineados al píxel se ven descuadrados;
+           un pelo de sangría los deja a plomo a la vista, que es lo que
+           cuenta. -->
+      <div class="pl-1">
         <p class="font-display text-3xl xl:text-4xl font-extrabold leading-none tracking-tight text-on-primary">
           TRAINESS
         </p>
-        <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-primary-fixed">
+        <p class="mt-2 font-mono text-[11px] uppercase tracking-[0.22em] text-primary-fixed">
           Gym management software
         </p>
       </div>
