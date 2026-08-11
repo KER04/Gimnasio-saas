@@ -289,6 +289,26 @@ def _resolver_tenant_por_subdominio_o_header(request):
     return None
 
 
+def _acceso_vencido(tenant):
+    """``True`` si el gimnasio tiene acceso concedido y ya pasó su fecha.
+
+    ``acceso_hasta`` a ``None`` significa SIN LÍMITE, no "sin acceso": es el
+    valor con el que quedan todos los gimnasios que ya existían, y ninguno
+    puede quedarse fuera por una migración.
+
+    La fecha se compara en la zona horaria del gimnasio y no en UTC. Con
+    ``USE_TZ``, Django conecta en UTC y a partir de las 19:00 en Bogotá la
+    base ya está en el día siguiente: un acceso válido "hasta hoy" habría
+    caducado a media tarde del último día.
+    """
+    if tenant.acceso_hasta is None:
+        return False
+
+    from apps.core.fechas import hoy_del_gimnasio
+
+    return hoy_del_gimnasio(tenant) > tenant.acceso_hasta
+
+
 def _es_ruta_exenta(path):
     return any(path.startswith(prefijo) for prefijo in settings.TENANT_EXEMPT_PATHS)
 
@@ -381,6 +401,31 @@ class TenantMiddleware:
             # transacción de todas formas, así que no hace falta una
             # exención explícita para que la página de login funcione.
             return self.get_response(request)
+
+        if tenant is not None and _acceso_vencido(tenant):
+            # El acceso lo concede el proveedor a mano y caduca solo.
+            #
+            # Se comprueba AQUÍ y no en `_tenant_por_subdominio` porque hay
+            # tres formas de resolver el gimnasio -subdominio, JWT y token de
+            # lector- y solo la primera pasa por allí. Puesto en el sitio
+            # equivocado, un usuario con su token todavía válido seguiría
+            # entrando a un gimnasio caducado hasta que el token expirara.
+            #
+            # Va DESPUÉS de la comprobación de rutas exentas: `/api/plataforma/`
+            # lo está, así que el proveedor puede seguir administrando -y
+            # renovando- un gimnasio vencido. Si no, el único que puede
+            # arreglarlo se quedaría fuera junto con el cliente.
+            return JsonResponse(
+                {
+                    'detail': (
+                        'El acceso de este gimnasio venció el '
+                        f'{tenant.acceso_hasta:%d/%m/%Y}. Contacta con tu proveedor '
+                        'para reactivarlo.'
+                    ),
+                    'codigo': 'acceso_vencido',
+                },
+                status=403,
+            )
 
         if tenant is None:
             # Falla cerrado: no se fija app.tenant_id. Las políticas RLS

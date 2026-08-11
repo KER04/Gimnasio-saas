@@ -96,6 +96,17 @@ class Tenant(models.Model):
     minutos_antipassback = models.SmallIntegerField(db_default=60)
     fecha_alta = models.DateField(db_default=Func(function='CURRENT_DATE', template='%(function)s'))
     fecha_cancelacion = models.DateField(null=True, blank=True)
+    # Hasta cuándo puede ENTRAR este gimnasio, lo concede el proveedor a mano.
+    #
+    # Aparte de la suscripción a propósito: la suscripción dice si el cliente
+    # debe dinero, esto dice si hoy puede trabajar. Sirve para una prueba,
+    # para quien pagó en efectivo, o para dar margen mientras se arregla un
+    # pago -- casos en los que emitir factura sería incorrecto.
+    #
+    # `NULL` significa SIN LÍMITE: los gimnasios que ya existen no se quedan
+    # fuera al aplicar la migración, y quien no use esto no tiene que
+    # renovarlo cada mes.
+    acceso_hasta = models.DateField(null=True, blank=True)
     # Día 91 tras la cancelación (retención 30+60, RF-21). Un job elimina el
     # tenant en esta fecha.
     fecha_purga_datos = models.DateField(null=True, blank=True)

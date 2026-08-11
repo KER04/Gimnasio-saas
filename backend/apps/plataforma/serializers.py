@@ -99,12 +99,26 @@ class TenantDetalleSerializer(TenantListaSerializer):
 
     suscripcion = serializers.SerializerMethodField()
 
+    #: Días que le quedan de acceso. `None` = sin límite; negativo = vencido.
+    #:
+    #: Se calcula aquí y no en el navegador para que el corte lo decida el
+    #: MISMO reloj que lo aplica: el del servidor, en la zona del gimnasio.
+    #: Restando fechas en el cliente, un equipo con la hora mal puesta vería
+    #: un día de más o de menos justo el día que importa.
+    dias_de_acceso = serializers.SerializerMethodField()
+
+    def get_dias_de_acceso(self, obj):
+        if obj.acceso_hasta is None:
+            return None
+        from apps.core.fechas import hoy_del_gimnasio
+        return (obj.acceso_hasta - hoy_del_gimnasio(obj)).days
+
     class Meta(TenantListaSerializer.Meta):
         fields = TenantListaSerializer.Meta.fields + (
             'nit', 'telefono', 'logo_url',
             'zona_horaria', 'moneda', 'dias_aviso_vencimiento', 'minutos_antipassback',
             'fecha_cancelacion', 'fecha_purga_datos', 'creado_en', 'actualizado_en',
-            'suscripcion',
+            'suscripcion', 'acceso_hasta', 'dias_de_acceso',
         )
         read_only_fields = fields
 
@@ -431,3 +445,14 @@ class CambioEstadoSerializer(serializers.Serializer):
         return datos
 
 
+
+
+class AccesoManualSerializer(serializers.Serializer):
+    """Cuántos días de acceso se conceden.
+
+    Positivo suma; ``0`` revoca hoy mismo; ``null`` quita el límite. El tope
+    de 3650 no es capricho: evita que un cero de más convierta "30 días" en
+    ocho siglos y el acceso deje de caducar sin que nadie lo note.
+    """
+
+    dias = serializers.IntegerField(allow_null=True, min_value=0, max_value=3650)

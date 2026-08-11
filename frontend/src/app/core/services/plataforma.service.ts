@@ -211,6 +211,17 @@ export class PlataformaService {
   }
 
   /** Termina el contrato. NO apaga el gimnasio: eso tiene su propia acción. */
+  /** Da o quita acceso a un gimnasio por días.
+   *
+   * Positivo SUMA sobre lo que quede; `0` revoca hoy mismo; `null` quita el
+   * límite. La cuenta la hace el servidor: es el mismo reloj que aplica el
+   * corte, y restar fechas en el navegador daría un día de más o de menos en
+   * un equipo con la hora mal puesta.
+   */
+  concederAcceso(uuid: string, dias: number | null): Observable<TenantDetalle> {
+    return this.http.post<TenantDetalle>(`${this.base}/tenants/${uuid}/acceso/`, { dias });
+  }
+
   cancelarSuscripcion(uuid: string): Observable<SuscripcionDetalle> {
     return this.http.post<SuscripcionDetalle>(
       `${this.base}/tenants/${uuid}/cancelar-suscripcion/`, {},

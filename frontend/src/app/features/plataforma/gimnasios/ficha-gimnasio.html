@@ -241,6 +241,105 @@
       }
     </section>
 
+    <!-- Acceso manual. Va ANTES de la suscripción a propósito: es lo que
+         decide si el gimnasio puede trabajar hoy, y la suscripción solo dice
+         si te debe dinero. -->
+    @if (!editando()) {
+      <section class="card-base p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-headline-md text-on-surface">Acceso</h2>
+            <p class="text-sm text-on-surface-variant mt-0.5">
+              Si este gimnasio puede entrar hoy. Independiente de la facturación.
+            </p>
+          </div>
+
+          @switch (estadoDelAcceso()) {
+            @case ('sin-limite') { <span class="badge-neutral">Sin límite</span> }
+            @case ('vigente')    { <span class="badge-success">Activo</span> }
+            @case ('por-vencer') { <span class="badge-warning">Por vencer</span> }
+            @case ('vencido')    { <span class="badge-danger">Vencido</span> }
+          }
+        </div>
+
+        @if (gimnasio(); as g) {
+          <div class="rounded-lg bg-secondary-container/40 px-4 py-3">
+            @switch (estadoDelAcceso()) {
+              @case ('sin-limite') {
+                <p class="text-sm text-on-surface">
+                  Sin fecha de caducidad. Entra mientras no esté suspendido.
+                </p>
+              }
+              @case ('vencido') {
+                <p class="text-sm text-danger-text">
+                  Venció el {{ fecha(g.acceso_hasta) }}. Nadie de este gimnasio puede entrar, y
+                  su lector de huella no funciona.
+                </p>
+              }
+              @default {
+                <p class="text-sm text-on-surface">
+                  Hasta el <strong>{{ fecha(g.acceso_hasta) }}</strong>
+                  <span class="text-on-surface-variant">
+                    — quedan {{ g.dias_de_acceso }} día(s)
+                  </span>
+                </p>
+              }
+            }
+          </div>
+        }
+
+        <!-- Conceder. Los días SUMAN sobre lo que quede: renovar antes de
+             tiempo no puede castigar al que paga pronto. -->
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label for="dias-acceso" class="block text-sm font-medium text-on-surface mb-1">
+              Días a conceder
+            </label>
+            <input id="dias-acceso" type="number" min="1" max="3650"
+                   class="field-input w-32"
+                   [value]="diasAConceder()"
+                   (input)="elegirDias(+$any($event.target).value)" />
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 pb-1">
+            @for (d of atajosDeDias; track d) {
+              <button type="button"
+                      [class]="diasAConceder() === d
+                        ? 'rounded-lg border-2 border-primary bg-primary-container/10 px-3 py-1.5 text-sm font-medium text-on-surface'
+                        : 'rounded-lg border-2 border-outline-variant px-3 py-1.5 text-sm text-on-surface hover:bg-surface-container-low'"
+                      (click)="elegirDias(d)">
+                {{ d }} días
+              </button>
+            }
+          </div>
+
+          <button type="button" class="btn-primary" [disabled]="concediendoAcceso()"
+                  (click)="concederAcceso(diasAConceder())">
+            {{ concediendoAcceso() ? 'Aplicando…' : 'Dar acceso' }}
+          </button>
+        </div>
+
+        <p class="text-xs text-on-surface-variant">
+          Los días se SUMAN a lo que le quede. Si ya venció, se cuentan desde hoy.
+        </p>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          @if (estadoDelAcceso() !== 'sin-limite') {
+            <button type="button" class="btn-secondary" [disabled]="concediendoAcceso()"
+                    (click)="concederAcceso(null)">
+              Quitar el límite
+            </button>
+          }
+          @if (estadoDelAcceso() !== 'vencido') {
+            <button type="button" class="btn-danger" [disabled]="concediendoAcceso()"
+                    (click)="revocarAcceso()">
+              Cortar acceso
+            </button>
+          }
+        </div>
+      </section>
+    }
+
     <!-- Suscripción y facturación. -->
     @if (!editando()) {
       <section class="card-base p-4 sm:p-5 flex flex-col gap-4">

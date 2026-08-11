@@ -326,6 +326,73 @@ export class PlataformaFichaGimnasio {
       });
   }
 
+  // --- Acceso manual ---
+
+  protected readonly diasAConceder = signal(30);
+  protected readonly concediendoAcceso = signal(false);
+
+  /** Atajos: lo que de verdad se concede a mano. */
+  protected readonly atajosDeDias = [7, 15, 30, 90];
+
+  /** Cómo está el acceso, en una palabra. La plantilla lo usa para el color y
+   * el texto, en vez de repetir la misma condición en cinco sitios. */
+  protected readonly estadoDelAcceso = computed<
+    'sin-limite' | 'vigente' | 'por-vencer' | 'vencido'
+  >(() => {
+    const dias = this.gimnasio()?.dias_de_acceso;
+    if (dias === null || dias === undefined) {
+      return 'sin-limite';
+    }
+    if (dias < 0) {
+      return 'vencido';
+    }
+    // Siete días es cuando conviene avisar: da tiempo a cobrar antes de que
+    // el gimnasio se quede sin puerta un lunes por la mañana.
+    return dias <= 7 ? 'por-vencer' : 'vigente';
+  });
+
+  protected elegirDias(dias: number): void {
+    this.diasAConceder.set(dias);
+  }
+
+  protected concederAcceso(dias: number | null): void {
+    const g = this.gimnasio();
+    if (g === null || this.concediendoAcceso()) {
+      return;
+    }
+    this.concediendoAcceso.set(true);
+    this.errorSuscripcion.set(null);
+
+    this.plataformaService.concederAcceso(g.uuid_publico, dias).subscribe({
+      next: (actualizado) => {
+        this.concediendoAcceso.set(false);
+        this.gimnasio.set(actualizado);
+      },
+      error: () => {
+        this.concediendoAcceso.set(false);
+        this.errorSuscripcion.set('No se pudo cambiar el acceso de este gimnasio.');
+      },
+    });
+  }
+
+  protected async revocarAcceso(): Promise<void> {
+    const g = this.gimnasio();
+    if (g === null) {
+      return;
+    }
+    const seguro = await this.dialogo.confirmar({
+      titulo: `¿Cortar el acceso de "${g.nombre_comercial}"?`,
+      mensaje:
+        'Nadie de este gimnasio podrá entrar, y el lector de huella de su puerta dejará de ' +
+        'funcionar. Sus datos no se tocan y puedes devolverle el acceso cuando quieras.',
+      confirmar: 'Cortar acceso',
+      peligro: true,
+    });
+    if (seguro) {
+      this.concederAcceso(0);
+    }
+  }
+
   protected async cancelarSuscripcion(): Promise<void> {
     const g = this.gimnasio();
     if (g === null || this.ocupadoSuscripcion()) {

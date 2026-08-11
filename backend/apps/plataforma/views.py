@@ -29,6 +29,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 
 from apps.auditoria.models import Auditoria
 from apps.auditoria.services import registrar_auditoria
+from apps.core.fechas import hoy_del_gimnasio
 from apps.core.middleware import invalidar_cache_tenant
 from apps.core.tenant import tenant_context
 from apps.organizacion.models import Usuario
@@ -51,6 +52,7 @@ from .auth import (
 from .metricas import anexar_recuentos
 from .models import FacturaSuscripcion, PlanSuscripcion, Suscripcion, Tenant, UsuarioPlataforma
 from .serializers import (
+    AccesoManualSerializer,
     AsignarSuscripcionSerializer,
     CambiarPasswordPlataformaSerializer,
     CambioEstadoSerializer,
@@ -583,6 +585,78 @@ class TenantViewSet(
         return Response(
             SuscripcionDetalleSerializer(suscripcion).data, status=status.HTTP_201_CREATED,
         )
+
+    @action(detail=True, methods=['post'], url_path='acceso')
+    def conceder_acceso(self, request, uuid_publico=None):
+        """Da o quita acceso a un gimnasio por un número de días.
+
+        Es la llave manual, aparte de la facturación: sirve para una prueba,
+        para quien pagó en efectivo o para dar margen mientras se arregla un
+        pago. Casos en los que emitir una factura sería incorrecto.
+
+        ``dias`` positivo SUMA sobre lo que quede, no reinicia. Dar 15 días a
+        quien todavía tiene 3 deja 18: lo contrario le quitaría tres días por
+        el hecho de renovar antes de tiempo.
+
+        ``dias`` a 0 revoca: el acceso vence hoy.
+        ``dias`` a null quita el límite.
+        """
+        tenant = self.get_object()
+
+        entrada = AccesoManualSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        dias = entrada.validated_data['dias']
+
+        hoy = hoy_del_gimnasio(tenant)
+        anterior = tenant.acceso_hasta
+
+        if dias is None:
+            tenant.acceso_hasta = None
+        elif dias == 0:
+            # Revocar vence HOY, pase lo que pase con lo que quedara. Sumando
+            # cero a lo que hubiera, "revocar" no revocaba nada: quien tenía
+            # 30 días seguía con 30. Lo cazó su prueba.
+            tenant.acceso_hasta = hoy
+        else:
+            # Se suma sobre lo que quede solo si NO está vencido; si venció,
+            # se cuenta desde hoy. Sumar sobre una fecha pasada regalaría un
+            # acceso más corto del concedido, o incluso ya vencido.
+            base = anterior if (anterior and anterior > hoy) else hoy
+            tenant.acceso_hasta = base + timedelta(days=dias)
+
+        campos = ['acceso_hasta']
+
+        # Conceder acceso a un gimnasio suspendido lo reactiva: si no, se le
+        # daría una llave para una puerta que sigue tapiada.
+        if dias and tenant.estado in (
+            Tenant.EstadoTenant.SUSPENDIDO, Tenant.EstadoTenant.MORA,
+        ):
+            tenant.estado = Tenant.EstadoTenant.ACTIVO
+            campos.append('estado')
+
+        tenant.save(update_fields=campos)
+
+        # El middleware cachea la resolución del subdominio durante un minuto.
+        # Sin esto, quitar el acceso tardaría en aplicarse y devolverlo dejaría
+        # al gimnasio rebotado un rato sin explicación.
+        invalidar_cache_tenant(tenant.subdominio)
+
+        registrar_auditoria(
+            tenant_id=tenant.id,
+            usuario_id=None,
+            usuario_plataforma_id=request.user.id,
+            sede_id=None,
+            entidad='tenants',
+            entidad_id=tenant.id,
+            accion=Auditoria.AccionAuditoria.AUTORIZAR,
+            valor_anterior={'acceso_hasta': anterior.isoformat() if anterior else None},
+            valor_nuevo={
+                'acceso_hasta': tenant.acceso_hasta.isoformat() if tenant.acceso_hasta else None,
+                'dias_concedidos': dias,
+            },
+        )
+
+        return Response(TenantDetalleSerializer(tenant).data)
 
     @action(detail=True, methods=['post'], url_path='cancelar-suscripcion')
     def cancelar_suscripcion(self, request, uuid_publico=None):
