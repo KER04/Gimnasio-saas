@@ -9,11 +9,17 @@
        hundía. Recolorearlo a blanco automáticamente lo dejaba peor: los
        degradados de los discos se ensuciaban. Sobre fondo claro el logo se
        lee tal como lo entregó el diseñador, sin retocar nada. -->
-  <div class="hidden lg:flex flex-col justify-between bg-surface-container-lowest px-10 py-12 xl:px-14">
+  <!-- `bg-surface` y no blanco puro: contra el morado del otro lado, el
+       blanco hacía un corte muy duro justo en el medio de la pantalla. Es el
+       mismo lavanda clarísimo que usa el resto de la aplicación, y el logo se
+       sigue leyendo igual sobre él. -->
+  <div class="hidden lg:flex flex-col justify-between bg-surface px-10 py-12 xl:px-16 2xl:px-20">
     <img src="/trainess-completo.png" alt="Trainess · Gym management software"
-         class="w-64 xl:w-80 object-contain" />
+         class="w-72 xl:w-96 object-contain" />
 
-    <div class="max-w-xl">
+    <!-- `max-w-xl` dejaba el titular terminando a media altura del panel y
+         un vacío grande a la derecha en cualquier pantalla ancha. -->
+    <div class="max-w-2xl 2xl:max-w-3xl">
       <h1 class="font-display text-4xl xl:text-5xl font-extrabold leading-tight text-on-surface">
         Sistema de gestión para gimnasios
       </h1>
