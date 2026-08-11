@@ -12,6 +12,10 @@
   <div class="flex min-w-0 flex-1 flex-col">
     <app-header />
 
+    <!-- Encima del contenido y bajo el header: se ve, entres en la pantalla
+         que entres, porque afecta a todo el gimnasio y no a una sección. -->
+    <app-aviso-acceso />
+
     <section class="flex-1 p-4 md:p-8">
       <router-outlet />
     </section>

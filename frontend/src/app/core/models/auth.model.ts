@@ -22,6 +22,10 @@ export interface TenantResumen {
   id: number;
   nombre_comercial: string;
   subdominio: string;
+  /** Días que le quedan de acceso al gimnasio. `null` = sin límite; negativo
+   * no llega nunca aquí, porque un gimnasio vencido no puede ni entrar. */
+  dias_de_acceso: number | null;
+  acceso_hasta: string | null;
 }
 
 /** Respuesta de `POST /api/auth/login/`. */

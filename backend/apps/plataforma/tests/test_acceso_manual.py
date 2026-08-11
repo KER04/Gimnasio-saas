@@ -112,7 +112,7 @@ class ConcederAccesoTestCase(TestCase):
 
     def setUp(self):
         cache.clear()
-        self.tenant, _ = _sembrar('conc', 'CONC')
+        self.tenant, self.usuario = _sembrar('conc', 'CONC')
         cuenta = UsuarioPlataforma(nombre='Soporte', correo='sop@proveedor.example.com')
         cuenta.set_password(PASSWORD)
         cuenta.save()
@@ -209,3 +209,22 @@ class ConcederAccesoTestCase(TestCase):
         self.assertEqual(fila.valor_nuevo['dias_concedidos'], 30)
         # Marcada como acción del PROVEEDOR, no del gimnasio.
         self.assertIsNotNone(fila.usuario_plataforma_id)
+
+    def test_el_gimnasio_ve_cuantos_dias_le_quedan(self):
+        """`/api/auth/me/` los devuelve para poder avisarle ANTES del corte.
+
+        Sin este dato, un gimnasio se encuentra un lunes a las seis con que
+        nadie puede entrar y el lector no responde, sin aviso previo.
+        """
+        self._conceder(5)
+
+        respuesta = self.client.get('/api/auth/me/', **_cabeceras(self.usuario, 'conc'))
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['tenant']['dias_de_acceso'], 5)
+
+    def test_sin_limite_no_hay_dias_que_contar(self):
+        """`null` y no cero: cero significaría "vence hoy" y dispararía el
+        aviso en todos los gimnasios que no usan esto."""
+        respuesta = self.client.get('/api/auth/me/', **_cabeceras(self.usuario, 'conc'))
+        self.assertIsNone(respuesta.json()['tenant']['dias_de_acceso'])

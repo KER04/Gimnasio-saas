@@ -12,6 +12,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.auditoria.models import Auditoria
 from apps.auditoria.services import registrar_auditoria
+from apps.core.fechas import hoy_del_gimnasio
 from apps.core.permissions import TienePermiso
 from apps.core.tenant import tenant_context
 from apps.core.throttling import (
@@ -481,6 +482,20 @@ class MeView(APIView):
                 'id': tenant.id,
                 'nombre_comercial': tenant.nombre_comercial,
                 'subdominio': str(tenant.subdominio),
+                # Días que le quedan de acceso al gimnasio, para poder
+                # avisarle ANTES de que se corte. `None` = sin límite.
+                #
+                # Lo cuenta el servidor y no el navegador: es el mismo reloj
+                # que aplica el corte, y restar fechas en el cliente daría un
+                # día de más o de menos en un equipo con la hora mal puesta
+                # -- justo el día en que el aviso importa.
+                'dias_de_acceso': (
+                    (tenant.acceso_hasta - hoy_del_gimnasio(tenant)).days
+                    if tenant.acceso_hasta else None
+                ),
+                'acceso_hasta': (
+                    tenant.acceso_hasta.isoformat() if tenant.acceso_hasta else None
+                ),
             },
             'sedes': sedes,
             # Códigos de permiso del rol, para que la interfaz pueda ocultar

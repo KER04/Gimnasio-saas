@@ -37,6 +37,16 @@ export class AuthService {
     () => this.sesionSignal()?.tenant?.nombre_comercial ?? null,
   );
 
+  /** Días que le quedan al gimnasio de acceso al sistema. `null` = sin
+   * límite, que es lo normal en un gimnasio con su cuenta al día. */
+  readonly diasDeAcceso = computed<number | null>(
+    () => this.sesionSignal()?.tenant?.dias_de_acceso ?? null,
+  );
+
+  readonly accesoHasta = computed<string | null>(
+    () => this.sesionSignal()?.tenant?.acceso_hasta ?? null,
+  );
+
   readonly nombreRol = computed<string | null>(() => this.sesionSignal()?.rol_nombre ?? null);
 
   /**
