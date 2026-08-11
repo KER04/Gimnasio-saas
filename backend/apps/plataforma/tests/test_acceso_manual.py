@@ -7,6 +7,7 @@ gimnasios que ya existían ni al propio proveedor.
 import datetime
 
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -36,6 +37,21 @@ def _sembrar(subdominio, sufijo):
             tenant=tenant, rol=rol, password=PASSWORD)
         UsuarioSede.objects.create(usuario=usuario, sede=sede, tenant=tenant)
     return tenant, usuario
+
+
+def _olvidar_el_gimnasio_actual():
+    """Borra `app.tenant_id` de la conexión.
+
+    Sin esto, las pruebas de este archivo daban un falso verde. `TestCase`
+    envuelve el método entero en UNA transacción, y `tenant_context` fija el
+    valor con `SET LOCAL`: el `with` de la siembra lo deja puesto hasta que
+    esa transacción exterior termina. Así, el endpoint del panel escribía en
+    `auditoria` amparado por un contexto que en producción NO existe —
+    `/api/plataforma/` está exento del middleware— y el 500 por RLS solo
+    aparecía al usarlo de verdad.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('app.tenant_id', '', true)")
 
 
 def _cabeceras(usuario, subdominio):
@@ -100,6 +116,8 @@ class ConcederAccesoTestCase(TestCase):
         cuenta = UsuarioPlataforma(nombre='Soporte', correo='sop@proveedor.example.com')
         cuenta.set_password(PASSWORD)
         cuenta.save()
+        # Deja la conexión como la encuentra una petición al panel de verdad.
+        _olvidar_el_gimnasio_actual()
 
     def _cab(self):
         respuesta = self.client.post(
@@ -172,3 +190,22 @@ class ConcederAccesoTestCase(TestCase):
             acceso_hasta=hoy_del_gimnasio(self.tenant) - datetime.timedelta(days=5))
         cache.clear()
         self.assertEqual(self._conceder(30).status_code, 200)
+
+    def test_queda_en_la_auditoria(self):
+        """La traza se escribe desde el panel, que está EXENTO del middleware.
+
+        Sin abrir contexto de gimnasio, RLS rechaza el INSERT y la petición
+        revienta con un 500 después de haber concedido el acceso: el cambio
+        aplicado y la respuesta rota.
+        """
+        from apps.auditoria.models import Auditoria
+
+        self.assertEqual(self._conceder(30).status_code, 200)
+
+        with tenant_context(self.tenant.id):
+            fila = Auditoria.objects.filter(entidad='tenants').order_by('-fecha_hora').first()
+
+        self.assertIsNotNone(fila)
+        self.assertEqual(fila.valor_nuevo['dias_concedidos'], 30)
+        # Marcada como acción del PROVEEDOR, no del gimnasio.
+        self.assertIsNotNone(fila.usuario_plataforma_id)

@@ -641,20 +641,32 @@ class TenantViewSet(
         # al gimnasio rebotado un rato sin explicación.
         invalidar_cache_tenant(tenant.subdominio)
 
-        registrar_auditoria(
-            tenant_id=tenant.id,
-            usuario_id=None,
-            usuario_plataforma_id=request.user.id,
-            sede_id=None,
-            entidad='tenants',
-            entidad_id=tenant.id,
-            accion=Auditoria.AccionAuditoria.AUTORIZAR,
-            valor_anterior={'acceso_hasta': anterior.isoformat() if anterior else None},
-            valor_nuevo={
-                'acceso_hasta': tenant.acceso_hasta.isoformat() if tenant.acceso_hasta else None,
-                'dias_concedidos': dias,
-            },
-        )
+        # DENTRO de `tenant_context`, como el resto de acciones del panel que
+        # escriben en el gimnasio.
+        #
+        # `/api/plataforma/` está exento del middleware, así que aquí NO hay
+        # ninguna transacción con `app.tenant_id` fijado. `auditoria` tiene
+        # RLS, y sin ese valor la política rechaza el INSERT: "new row
+        # violates row-level security policy". La escritura del propio tenant
+        # sí pasa —esa tabla no está bajo la misma política—, así que el fallo
+        # solo aparecía al llegar a la traza, con el acceso ya concedido.
+        with tenant_context(tenant.id):
+            registrar_auditoria(
+                tenant_id=tenant.id,
+                usuario_id=None,
+                usuario_plataforma_id=request.user.id,
+                sede_id=None,
+                entidad='tenants',
+                entidad_id=tenant.id,
+                accion=Auditoria.AccionAuditoria.AUTORIZAR,
+                valor_anterior={'acceso_hasta': anterior.isoformat() if anterior else None},
+                valor_nuevo={
+                    'acceso_hasta': (
+                        tenant.acceso_hasta.isoformat() if tenant.acceso_hasta else None
+                    ),
+                    'dias_concedidos': dias,
+                },
+            )
 
         return Response(TenantDetalleSerializer(tenant).data)
 
