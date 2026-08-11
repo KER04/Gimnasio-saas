@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -7,6 +7,7 @@ import { AsistenciasService } from '../../core/services/asistencias.service';
 import { AuthService } from '../../core/services/auth.service';
 import { MembresiasService } from '../../core/services/membresias.service';
 import { ProductosService } from '../../core/services/productos.service';
+import { PuertaService } from '../../core/services/puerta.service';
 import { ReportesService } from '../../core/services/reportes.service';
 import { Asistencia } from '../../core/models/asistencia.model';
 import { MembresiaPorVencer } from '../../core/models/membresia.model';
@@ -44,6 +45,7 @@ export class Dashboard {
   private readonly productosService = inject(ProductosService);
   private readonly asistenciasService = inject(AsistenciasService);
   private readonly authService = inject(AuthService);
+  private readonly puerta = inject(PuertaService);
 
   protected readonly nombreGimnasio = computed(() => this.authService.nombreGimnasio() ?? '');
   protected readonly nombreUsuario = computed(() => this.authService.sesion()?.nombre ?? '');
@@ -114,6 +116,10 @@ export class Dashboard {
   );
 
   constructor() {
+    // Sin esto el sondeo no arranca en esta pantalla y el efecto de abajo no
+    // se enteraría de nada.
+    this.puerta.iniciar();
+
     const hoy = hoyISO();
     const sede = this.sedeId();
 
@@ -150,6 +156,45 @@ export class Dashboard {
       this.ingresosHoy.set(asistencias?.results ?? []);
       this.cargando.set(false);
     });
+
+    // El panel se cargaba UNA vez y no volvía a mirar, así que una entrada
+    // por huella no aparecía hasta recargar o salir y volver: el lector
+    // registra la asistencia contra el servidor sin que esta pantalla se
+    // entere de nada.
+    //
+    // `novedades` es lo único que suscribe el efecto; el resto se lee con
+    // `untracked` para no volver a dispararlo por cualquier otro cambio.
+    effect(() => {
+      const cuantas = this.puerta.novedades();
+      if (cuantas === 0) {
+        return;
+      }
+      const entro = untracked(() => this.puerta.ultimoIngreso());
+      // Solo si pasó de verdad: un intento fallido no añade ninguna
+      // asistencia y volver a pedir la lista haría parpadear la tarjeta.
+      if (entro?.paso) {
+        this.recargarIngresos();
+      }
+    });
+  }
+
+  /** Vuelve a pedir las asistencias de hoy, y solo eso.
+   *
+   * No se recarga el panel entero: la caja, la cartera y el inventario no
+   * cambian porque alguien cruce la puerta, y pedirlos otra vez sería cuatro
+   * consultas de más por cada persona que entra. */
+  private recargarIngresos(): void {
+    if (!this.puedeVerReportes()) {
+      return;
+    }
+    this.asistenciasService
+      .listar({ desde: hoyISO() })
+      .pipe(catchError(() => of(null)))
+      .subscribe((respuesta) => {
+        if (respuesta) {
+          this.ingresosHoy.set(respuesta.results);
+        }
+      });
   }
 
   /** Mismo criterio que la pantalla de inventario: solo avisa si hay un

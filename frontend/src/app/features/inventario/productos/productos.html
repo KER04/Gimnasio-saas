@@ -308,13 +308,24 @@
                   </span>
                 }
               </span>
+              <!-- Icono, como en la lista de productos de al lado. En texto
+                   era una columna de "Dar de baja" repetida que pesaba más
+                   que los nombres de las categorías, y no se distinguía de
+                   una etiqueta hasta pasar el ratón. El `aria-label` y el
+                   `title` dicen lo que el texto ya no dice. -->
               @if (c.activa) {
-                <button type="button" class="shrink-0 text-xs text-on-surface-variant hover:text-danger-text" (click)="darDeBajaCategoria(c)">
-                  Dar de baja
+                <button type="button" class="btn-icon shrink-0 text-danger-text"
+                        [attr.aria-label]="'Dar de baja la categoría ' + c.nombre"
+                        title="Dar de baja"
+                        (click)="darDeBajaCategoria(c)">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">block</span>
                 </button>
               } @else {
-                <button type="button" class="shrink-0 text-xs text-primary hover:underline" (click)="reactivarCategoria(c)">
-                  Reactivar
+                <button type="button" class="btn-icon shrink-0 text-primary"
+                        [attr.aria-label]="'Reactivar la categoría ' + c.nombre"
+                        title="Reactivar"
+                        (click)="reactivarCategoria(c)">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">restart_alt</span>
                 </button>
               }
             </li>
