@@ -101,6 +101,16 @@ def _subdominio_desde_host(host):
     ``host`` puede traer puerto (``"gima.testserver:8000"``); se descarta.
     ``localhost`` y ``127.0.0.1`` nunca tienen subdominio de tenant.
 
+    Los prefijos de infraestructura (``www``, ``api``…) salen de aquí tal
+    cual, y no pasa nada: están en ``SUBDOMINIOS_RESERVADOS`` y ningún
+    gimnasio puede tenerlos, así que la búsqueda no encuentra tenant y se
+    falla cerrado igual. Filtrarlos antes no cambiaría el resultado.
+
+    Quien SÍ tiene que descartarlos es el frontend (ver
+    ``core/tenant/subdominio.util.ts``): allí deducir "www" como gimnasio
+    esconde el campo "código de gimnasio" del login y deja fuera a todo el
+    mundo. El daño está en la pantalla, no aquí.
+
     Nota sobre el umbral de segmentos: en producción un host real tiene la
     forma ``subdominio.dominio.tld`` (3 segmentos, p. ej. ``gima.tuapp.com``).
     Sin embargo, el ``ALLOWED_HOSTS``/``Host`` que usa el propio test runner

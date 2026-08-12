@@ -29,6 +29,27 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
  */
 const SUFIJOS_PLATAFORMA = ['up.railway.app', 'vercel.app', 'netlify.app', 'onrender.com'];
 
+/**
+ * Prefijos que nunca son un gimnasio.
+ *
+ * El backend los tiene RESERVADOS (`SUBDOMINIOS_RESERVADOS`, en
+ * `apps/plataforma/subdominios.py`): no se le pueden asignar a nadie al dar
+ * de alta. Leerlos aquí como código de gimnasio solo puede acabar en una
+ * búsqueda que falla siempre.
+ *
+ * Y falla de la peor manera. Entrando por `www.midominio.com` se deducía el
+ * gimnasio "www", con lo que el login ESCONDÍA el campo "código de gimnasio"
+ * —creyendo que ya lo sabía— y mandaba `subdominio: "www"`. El backend
+ * respondía "No existe ningún gimnasio con el subdominio www" y no había
+ * forma de corregirlo desde la pantalla: lo deducido de la URL manda sobre lo
+ * escrito a mano, y el campo para escribirlo estaba oculto. Nadie podía
+ * entrar.
+ *
+ * Solo están los que un navegador puede llegar a visitar. El resto de la
+ * lista del backend (`smtp`, `ns1`…) no son direcciones de una página.
+ */
+const PREFIJOS_DE_PLATAFORMA = new Set(['www', 'app', 'api', 'admin', 'panel']);
+
 export function subdominioDesdeHostname(hostname: string): string | null {
   if (!hostname) {
     return null;
@@ -52,11 +73,19 @@ export function subdominioDesdeHostname(hostname: string): string | null {
     return null;
   }
 
+  const candidato = partes[0];
+
+  // Antes de cualquier otra cosa: si es un prefijo de la plataforma, no hay
+  // gimnasio que deducir y hay que pedir el código como en `localhost`.
+  if (PREFIJOS_DE_PLATAFORMA.has(candidato)) {
+    return null;
+  }
+
   // `gimx.localhost` -> `gimx`. Los navegadores resuelven cualquier
   // `*.localhost` a la máquina local, así que en desarrollo se puede
   // reproducir exactamente el comportamiento de producción sin tocar DNS.
   if (partes[partes.length - 1] === 'localhost') {
-    return partes[0];
+    return candidato;
   }
 
   // A partir de aquí hacen falta TRES segmentos. Con dos estamos ante un
@@ -66,5 +95,5 @@ export function subdominioDesdeHostname(hostname: string): string | null {
     return null;
   }
 
-  return partes[0];
+  return candidato;
 }

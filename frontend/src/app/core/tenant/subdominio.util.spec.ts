@@ -48,6 +48,30 @@ describe('subdominioDesdeHostname', () => {
     expect(subdominioDesdeHostname('gimx.mivercel.app')).toBe('gimx');
   });
 
+  it('NO toma `www` como si fuera un gimnasio', () => {
+    // El fallo que esto evita, y que ocurrió de verdad al estrenar el
+    // dominio: `www` se leía como el gimnasio, el login escondía el campo
+    // "código de gimnasio" creyendo que ya lo sabía, y el backend respondía
+    // "No existe ningún gimnasio con el subdominio www". Nadie podía entrar,
+    // y desde la pantalla no había forma de corregirlo.
+    expect(subdominioDesdeHostname('www.trainessfit.com')).toBeNull();
+    expect(subdominioDesdeHostname('WWW.TRAINESSFIT.COM')).toBeNull();
+  });
+
+  it('tampoco toma los demás prefijos de la plataforma', () => {
+    // El backend los tiene reservados: no se le pueden asignar a ningún
+    // gimnasio, así que leerlos como uno solo puede fallar.
+    expect(subdominioDesdeHostname('api.trainessfit.com')).toBeNull();
+    expect(subdominioDesdeHostname('app.trainessfit.com')).toBeNull();
+    expect(subdominioDesdeHostname('admin.trainessfit.com')).toBeNull();
+    expect(subdominioDesdeHostname('www.localhost')).toBeNull();
+  });
+
+  it('el dominio desnudo tampoco deduce gimnasio', () => {
+    // `trainessfit.com` son dos segmentos: el dominio, no un gimnasio.
+    expect(subdominioDesdeHostname('trainessfit.com')).toBeNull();
+  });
+
   it('sigue deduciendo el gimnasio con dominio propio', () => {
     // El día que haya dominio con comodín, esto es lo que tiene que pasar.
     expect(subdominioDesdeHostname('gimx.midominio.com')).toBe('gimx');

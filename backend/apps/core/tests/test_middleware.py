@@ -84,6 +84,21 @@ class TenantMiddlewareHostTestCase(TestCase):
         self.assertIsNone(cuerpo['tenant_id'])
         self.assertIsNone(cuerpo['subdominio'])
 
+    def test_un_prefijo_de_infraestructura_no_resuelve_gimnasio(self):
+        """``www`` está en ``SUBDOMINIOS_RESERVADOS`` y no se le puede
+        asignar a nadie, así que entrar por ``www.midominio.com`` tiene que
+        quedarse sin tenant y fallar cerrado, como cualquier subdominio
+        desconocido.
+
+        Aquí eso ya funcionaba. El fallo que dejó a todo el mundo fuera al
+        estrenar el dominio estaba en el FRONTEND, que deducía el gimnasio
+        "www" y escondía el campo para escribir el código. Esta prueba fija
+        el contrato del backend para que siga siendo cierto.
+        """
+        respuesta = self.client.get('/ping/', HTTP_HOST='www.testserver')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.json()['tenant_id'])
+
 
 @override_settings(ROOT_URLCONF=_URLCONF_PRUEBA, ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
 class TenantMiddlewareCabeceraDebugTestCase(TestCase):
