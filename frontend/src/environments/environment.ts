@@ -1,14 +1,22 @@
 /**
  * Configuración de PRODUCCIÓN.
  *
- * `apiUrl` es relativa a propósito: el tenant no viaja en la URL del API sino
- * dentro del JWT (y como campo `subdominio` en el login, que es la única
- * petición que aún no tiene token). Si algún día el API vive en otro host
- * —`api.miapp.com` sirviendo a `gimnasio1.miapp.com`—, basta con poner aquí
- * la URL absoluta: nada más cambia, porque el gimnasio nunca se dedujo del
- * host del API.
+ * El API vive en su propio host y el frontend en el suyo
+ * (`api.trainessfit.com` sirviendo a `www.trainessfit.com`). Eso no complica
+ * nada: el gimnasio nunca se dedujo del host del API, sino que viaja dentro
+ * del JWT —y como campo `subdominio` en el login, que es la única petición
+ * que todavía no tiene token.
+ *
+ * ## El `/api` del final NO sobra
+ *
+ * Todas las rutas del backend cuelgan de `/api/` (ver `config/urls.py`), y
+ * los servicios construyen sus URLs pegando el recurso a este valor
+ * (`${apiUrl}/clientes`). Sin el sufijo, cada petición sale hacia
+ * `https://api.trainessfit.com/clientes/` y el backend responde 404 a
+ * absolutamente todo, incluido el login. Queda redundante de leer
+ * —"api…/api"— pero es lo que hace que el host propio funcione.
  */
 export const environment = {
   production: true,
-  apiUrl: 'https://gimnasio-saas-production.up.railway.app/api',
+  apiUrl: 'https://api.trainessfit.com/api',
 };
