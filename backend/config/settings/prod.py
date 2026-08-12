@@ -59,6 +59,65 @@ CSRF_TRUSTED_ORIGINS = env.list('DJANGO_CSRF_TRUSTED_ORIGINS', default=[])
 
 
 # ---------------------------------------------------------------------------
+# Que los errores dejen rastro
+# ---------------------------------------------------------------------------
+#
+# Django trae un handler de consola para `django.request`, pero con el filtro
+# `require_debug_true`: con DEBUG apagado —o sea, en producción— NO escribe
+# nada. El resultado es que un 500 se responde al usuario y desaparece: los
+# logs del contenedor solo enseñan el arranque de gunicorn.
+#
+# Se descubrió con el sitio entero caído devolviendo 500 a todo, incluida `/`,
+# y sin una sola línea que dijera por qué. La única salida entonces es
+# encender DEBUG en producción para leer la traza, que se la enseña también a
+# cualquiera que pase por allí mientras dure.
+#
+# `propagate: False` evita que el mismo error salga dos veces (una por
+# `django.request` y otra por el logger raíz `django`).
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'consola': {
+            'format': '[{asctime}] {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'consola': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'consola',
+        },
+    },
+    'loggers': {
+        # La traza completa de cualquier excepción no capturada en una vista.
+        'django.request': {
+            'handlers': ['consola'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        # Fallos al arrancar, en las conexiones o en el servidor.
+        'django.server': {
+            'handlers': ['consola'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        'django': {
+            'handlers': ['consola'],
+            'level': env('DJANGO_LOG_LEVEL', default='WARNING'),
+        },
+        # El código propio. Deja el nivel gobernado por el entorno para poder
+        # subirlo a INFO un rato sin desplegar.
+        'apps': {
+            'handlers': ['consola'],
+            'level': env('DJANGO_LOG_LEVEL', default='INFO'),
+            'propagate': False,
+        },
+    },
+}
+
+
+# ---------------------------------------------------------------------------
 # Estáticos del admin de Django
 # ---------------------------------------------------------------------------
 #
