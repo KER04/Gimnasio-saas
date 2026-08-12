@@ -188,6 +188,10 @@ culpa del SDK.
 python manage.py runserver 0.0.0.0:8000
 ```
 
+`0.0.0.0` y no `127.0.0.1`: si Django corre dentro de **WSL** y el agente en
+Windows, son dos máquinas distintas para esto. Atado a `127.0.0.1`, Django
+solo escucha dentro de WSL y el agente recibe "conexión rechazada".
+
 Necesita `BIOMETRIA_KEY` en su `.env`, o los endpoints de biometría responden
 503 diciéndolo. Generarla:
 
@@ -198,7 +202,8 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 **2. Registra un lector** en el navegador (Configuración › Lectores de huella)
 y copia la clave.
 
-**3. Escribe `config.json`** apuntando a tu servidor local:
+**3. Escribe `config.local.json`** apuntando a tu servidor local. **No toques
+`config.json`**: ese es el de producción y se queda como está.
 
 ```json
 {
@@ -206,18 +211,35 @@ y copia la clave.
     "UrlServidor": "http://localhost:8000",
     "TokenLector": "la-clave-que-copiaste",
     "OrigenesPermitidos": ["http://localhost:4200"],
-    "VigilarPuerta": false
+    "VigilarPuerta": true,
+    "PuertoLocal": 9501
   }
 }
 ```
 
-`VigilarPuerta: false` mientras pruebas el enrolamiento: si no, el lector
-falso "ve" un dedo cada dos décimas y llenas la asistencia de entradas.
+El archivo tiene que estar **completo**: `--config` no se mezcla con
+`config.json`, lo sustituye entero (ver *Los dos archivos*, más abajo). Si
+falta algo, el agente lo dice al arrancar y no arranca.
 
-**4. Arranca el agente con el lector falso:**
+`PuertoLocal` se deja en **9501** aunque sea el mismo de producción: el
+frontend busca el agente en `127.0.0.1:9501` y ese número está fijo en el
+código. Cambiarlo aquí no rompe el arranque —el agente levanta tan campante—
+pero la pantalla de enrolamiento deja de encontrarlo, sin decir por qué. El
+precio es que **no puedes tener los dos agentes corriendo a la vez**: el
+segundo no podrá ocupar el puerto.
+
+Pon `VigilarPuerta: false` si vas a usar `--simulado` para probar el
+enrolamiento: el lector falso "ve" un dedo cada dos décimas y llenas la
+asistencia de entradas. Con el lector de verdad, déjalo en `true`.
+
+**4. Arranca el agente** apuntando a ese archivo:
 
 ```bash
-dotnet run --project AgenteLector -- --simulado
+# Con el lector de verdad conectado
+dotnet run --project AgenteLector -- --config config.local.json
+
+# Sin lector, con uno falso
+dotnet run --project AgenteLector -- --config config.local.json --simulado
 ```
 
 En la consola tiene que salir algo así:
@@ -262,22 +284,33 @@ Antes de empezar, tres cosas tienen que estar hechas en el servidor:
 3. **La dirección del frontend en `DJANGO_CORS_ALLOWED_ORIGINS`**, para que la
    pantalla de enrolamiento pueda hablar con la API.
 
-Luego, en el agente, ten **dos archivos** y elige con `--config`:
+### Los dos archivos
+
+En el agente hay **dos configuraciones** y se elige con `--config`:
 
 ```
-config.json       -> producción   (el que arranca con Windows)
-config.dev.json   -> tu servidor local
+config.json         -> producción   (el que arranca con Windows, sin argumentos)
+config.local.json   -> tu servidor local
 ```
 
 ```bash
-AgenteLector.exe                            # producción
-AgenteLector.exe --config config.dev.json   # local
+AgenteLector.exe                              # producción
+AgenteLector.exe --config config.local.json   # local
 ```
 
 Existen separados por una razón concreta: con un solo archivo que se edita a
 mano, tarde o temprano se prueba contra producción sin querer — o peor, se
 mandan a producción las huellas de prueba, que son datos biométricos de
 verdad de personas de verdad.
+
+**Cada archivo se lee entero y solo.** `--config` no fusiona con `config.json`:
+lo sustituye. Es deliberado — si heredara lo que no se nombra, olvidar la
+línea de `UrlServidor` dejaría el agente hablando con producción mientras tú
+crees estar en local, que es exactamente el accidente que estos dos archivos
+existen para evitar. A cambio, cada uno tiene que estar completo.
+
+Ninguno de los dos va al repositorio: los dos llevan la clave de un lector.
+El `.gitignore` los cubre y solo deja pasar `config.example.json`.
 
 El de producción queda así:
 

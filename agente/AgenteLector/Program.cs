@@ -62,7 +62,10 @@ catch (ValidationException excepcion)
     Console.Error.WriteLine("No se puede arrancar: la configuración está incompleta.");
     Console.Error.WriteLine($"  {excepcion.Message}");
     Console.Error.WriteLine();
-    Console.Error.WriteLine("Revisa config.json, junto a este programa.");
+    // Se nombra el archivo que se está usando de verdad, no "config.json":
+    // con --config, mandar a revisar el otro archivo es mandar a mirar donde
+    // no está el problema.
+    Console.Error.WriteLine($"Revisa {archivoConfig}, junto a este programa.");
     return 1;
 }
 

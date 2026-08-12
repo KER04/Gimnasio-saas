@@ -33,8 +33,14 @@
   <ItemGroup>
     <Content Include="config.example.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="config.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config.json')" />
-    <!-- El de desarrollo, que se elige con la opción config al arrancar. -->
-    <Content Include="config.dev.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config.dev.json')" />
+    <!--
+      El de desarrollo, que se elige con la opción config al arrancar. Tiene
+      que copiarse igual que el de producción: al publicar, el ejecutable
+      busca la configuración junto a sí mismo, y sin esta línea el agente
+      publicado no encuentra el archivo local por más que exista en el
+      proyecto.
+    -->
+    <Content Include="config.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config.local.json')" />
   </ItemGroup>
 
   <ItemGroup>
