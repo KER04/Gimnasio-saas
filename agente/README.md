@@ -80,7 +80,7 @@ Copia `config.example.json` a `config.json` y rellénalo:
 |---|---|
 | `UrlServidor` | La misma dirección que escribes en el navegador |
 | `TokenLector` | La clave **completa**, con el número y el punto del principio |
-| `OrigenesPermitidos` | Otra vez esa dirección: quién puede pedirle capturas al lector |
+| `OrigenesPermitidos` | Quién puede pedirle capturas al lector. Admite comodín: `https://*.tudominio.com` |
 | `VigilarPuerta` | `false` en el equipo de la oficina, donde el lector solo sirve para enrolar |
 | `PermitirEntradaSinConexion` | Ver más abajo |
 
@@ -166,6 +166,23 @@ El aparato es uno. Mientras se enrola, la puerta no deja pasar a nadie
 —unos segundos—. Al revés sería peor: el bucle de la puerta se comería las
 muestras del enrolamiento y enrolar sería imposible en el equipo donde está el
 lector.
+
+### El navegador tiene que pedir permiso para llegar a `127.0.0.1`
+
+Cuando la página es PÚBLICA (`https://gim.tudominio.com`) y llama a algo de
+la red local, Chrome exige que el servidor local dé permiso explícito con la
+cabecera `Access-Control-Allow-Private-Network`. El agente la manda, y solo a
+los orígenes que CORS ya aprobó.
+
+**No se ve en desarrollo**: allí la página es `localhost:4200`, que ya es red
+local, y Chrome no pide nada. Aparece al estrenar el dominio real, y el
+síntoma despista mucho: el agente funciona, registra asistencias y responde
+por `curl`, pero el navegador insiste en que no hay lector.
+
+Si vuelve a pasar, mira la consola. Un error que hable de *Private Network
+Access* o de *local network* es esto; uno que hable de
+`Access-Control-Allow-Origin` es que falta el dominio en
+`OrigenesPermitidos`.
 
 ### El token no es el de una persona
 

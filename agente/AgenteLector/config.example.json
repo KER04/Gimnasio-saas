@@ -3,7 +3,7 @@
     "UrlServidor": "https://TU-GIMNASIO.up.railway.app",
     "TokenLector": "PEGA-AQUI-LA-CLAVE-QUE-DIO-LA-PANTALLA-DE-LECTORES",
     "OrigenesPermitidos": [
-      "https://TU-GIMNASIO.up.railway.app"
+      "https://*.TU-DOMINIO.com"
     ],
 
     "VigilarPuerta": true,

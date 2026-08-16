@@ -73,9 +73,15 @@ catch (ValidationException excepcion)
 // comprobación de origen de abajo -- el navegador de ESTE equipo sí llega.
 constructor.WebHost.UseUrls($"http://127.0.0.1:{opciones.PuertoLocal}");
 
+// `SetIsOriginAllowed` y no `WithOrigins`: la lista literal no puede cubrir
+// `https://*.trainessfit.com`, y con un gimnasio por subdominio los orígenes
+// dejan de ser enumerables. La decisión vive en `OrigenesPermitidos`, que se
+// puede probar sin levantar el servidor.
+var origenes = new OrigenesPermitidos(opciones.OrigenesPermitidos);
+
 constructor.Services.AddCors(cors => cors.AddDefaultPolicy(politica =>
     politica
-        .WithOrigins(opciones.OrigenesPermitidos.ToArray())
+        .SetIsOriginAllowed(origenes.Permite)
         .WithMethods("GET", "POST")
         .WithHeaders("Content-Type")));
 
@@ -114,6 +120,40 @@ constructor.Services.AddSingleton<BuclePuerta>();
 constructor.Services.AddHostedService(s => s.GetRequiredService<BuclePuerta>());
 
 var app = constructor.Build();
+
+// Acceso a la red privada (Private Network Access).
+//
+// Cuando una página PÚBLICA (https://gim.trainessfit.com) llama a algo de la
+// red local (127.0.0.1), Chrome añade al preflight la cabecera
+// `Access-Control-Request-Private-Network` y exige que el servidor local
+// conteste dando permiso. Sin esa respuesta bloquea la petición aunque el
+// origen esté autorizado por CORS.
+//
+// No se ve en desarrollo: allí la página es `localhost:4200`, que ya es red
+// local, y Chrome no pide nada. Aparece solo al estrenar el dominio real, y
+// el síntoma es desconcertante -- el agente funciona, registra asistencias y
+// responde por curl, pero el navegador dice que no hay lector.
+//
+// Se registra ANTES de UseCors para que este callback corra DESPUÉS, cuando
+// CORS ya decidió: el permiso se concede únicamente si CORS aprobó el
+// origen, nunca por nuestra cuenta.
+app.Use(async (contexto, siguiente) =>
+{
+    if (HttpMethods.IsOptions(contexto.Request.Method) &&
+        contexto.Request.Headers["Access-Control-Request-Private-Network"] == "true")
+    {
+        contexto.Response.OnStarting(() =>
+        {
+            if (contexto.Response.Headers.ContainsKey("Access-Control-Allow-Origin"))
+            {
+                contexto.Response.Headers["Access-Control-Allow-Private-Network"] = "true";
+            }
+            return Task.CompletedTask;
+        });
+    }
+
+    await siguiente();
+});
 
 app.UseCors();
 EndpointsLocales.Mapear(app);
