@@ -170,6 +170,37 @@ class ConcederAccesoTestCase(TestCase):
         self.tenant.refresh_from_db()
         self.assertIsNone(self.tenant.acceso_hasta)
 
+    def test_el_listado_tambien_dice_cuanto_acceso_queda(self):
+        """No solo la ficha.
+
+        El acceso lo concede el proveedor a mano y caduca solo, así que "¿a
+        quién se le acaba esta semana?" es la pregunta con la que se entra al
+        panel. Estando el dato solo en la ficha había que abrir los gimnasios
+        de uno en uno para responderla, que es tanto como no tenerlo.
+        """
+        self._conceder(4)
+
+        respuesta = self.client.get('/api/plataforma/tenants/', **self._cab())
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+        filas = respuesta.json()['results']
+        fila = next(f for f in filas if f['subdominio'] == self.tenant.subdominio)
+        self.assertEqual(fila['dias_de_acceso'], 4)
+        self.assertEqual(
+            fila['acceso_hasta'],
+            str(hoy_del_gimnasio(self.tenant) + datetime.timedelta(days=4)),
+        )
+
+    def test_en_el_listado_sin_limite_es_null_y_no_cero(self):
+        """`None` es SIN LÍMITE. Enviarlo como 0 pintaría "vence hoy" a
+        gimnasios que no tienen ninguna fecha, que son todos los que ya
+        existían antes de esta funcionalidad."""
+        respuesta = self.client.get('/api/plataforma/tenants/', **self._cab())
+        fila = next(f for f in respuesta.json()['results']
+                    if f['subdominio'] == self.tenant.subdominio)
+        self.assertIsNone(fila['dias_de_acceso'])
+        self.assertIsNone(fila['acceso_hasta'])
+
     def test_conceder_reactiva_un_gimnasio_suspendido(self):
         """Si no, sería darle una llave para una puerta tapiada."""
         Tenant.objects.filter(pk=self.tenant.pk).update(

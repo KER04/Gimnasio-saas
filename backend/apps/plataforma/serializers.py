@@ -53,14 +53,35 @@ class TenantListaSerializer(serializers.ModelSerializer, _ResumenMixin):
     membresias_activas = serializers.SerializerMethodField()
     ultima_venta = serializers.SerializerMethodField()
 
+    #: Días que le quedan de acceso. ``None`` = sin límite; negativo = vencido.
+    #:
+    #: Va en el LISTADO y no solo en la ficha a propósito. El acceso lo
+    #: concede el proveedor a mano y caduca solo, así que "¿a quién se le
+    #: acaba esta semana?" es la pregunta con la que se entra a esta pantalla.
+    #: Teniéndolo solo en la ficha había que abrir los gimnasios de uno en uno
+    #: para averiguarlo, que es tanto como no tenerlo.
+    #:
+    #: Se calcula aquí y no en el navegador para que el corte lo decida el
+    #: MISMO reloj que lo aplica: el del servidor, en la zona del gimnasio.
+    #: Restando fechas en el cliente, un equipo con la hora mal puesta vería
+    #: un día de más o de menos justo el día que importa.
+    dias_de_acceso = serializers.SerializerMethodField()
+
     class Meta:
         model = Tenant
         fields = (
             'uuid_publico', 'nombre_comercial', 'subdominio', 'estado', 'ciudad',
             'responsable', 'correo', 'fecha_alta',
             'sedes', 'usuarios', 'clientes', 'membresias_activas', 'ultima_venta',
+            'acceso_hasta', 'dias_de_acceso',
         )
         read_only_fields = fields
+
+    def get_dias_de_acceso(self, obj):
+        if obj.acceso_hasta is None:
+            return None
+        from apps.core.fechas import hoy_del_gimnasio
+        return (obj.acceso_hasta - hoy_del_gimnasio(obj)).days
 
     def get_sedes(self, obj):
         return self._resumen(obj, 'sedes')
@@ -99,26 +120,16 @@ class TenantDetalleSerializer(TenantListaSerializer):
 
     suscripcion = serializers.SerializerMethodField()
 
-    #: Días que le quedan de acceso. `None` = sin límite; negativo = vencido.
-    #:
-    #: Se calcula aquí y no en el navegador para que el corte lo decida el
-    #: MISMO reloj que lo aplica: el del servidor, en la zona del gimnasio.
-    #: Restando fechas en el cliente, un equipo con la hora mal puesta vería
-    #: un día de más o de menos justo el día que importa.
-    dias_de_acceso = serializers.SerializerMethodField()
-
-    def get_dias_de_acceso(self, obj):
-        if obj.acceso_hasta is None:
-            return None
-        from apps.core.fechas import hoy_del_gimnasio
-        return (obj.acceso_hasta - hoy_del_gimnasio(obj)).days
+    # `acceso_hasta` y `dias_de_acceso` los hereda de la lista: son la misma
+    # pregunta en las dos pantallas y calcularlos dos veces invitaba a que un
+    # día dejaran de coincidir.
 
     class Meta(TenantListaSerializer.Meta):
         fields = TenantListaSerializer.Meta.fields + (
             'nit', 'telefono', 'logo_url',
             'zona_horaria', 'moneda', 'dias_aviso_vencimiento', 'minutos_antipassback',
             'fecha_cancelacion', 'fecha_purga_datos', 'creado_en', 'actualizado_en',
-            'suscripcion', 'acceso_hasta', 'dias_de_acceso',
+            'suscripcion',
         )
         read_only_fields = fields
 

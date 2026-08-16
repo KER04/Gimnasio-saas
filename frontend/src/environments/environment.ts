@@ -19,4 +19,14 @@
 export const environment = {
   production: true,
   apiUrl: 'https://api.trainessfit.com/api',
+
+  /**
+   * Dominio bajo el que entra cada gimnasio: `sugimnasio.trainessfit.com`.
+   *
+   * Escrito y no deducido del hostname del navegador. Deducirlo sería más
+   * automático y ya nos costó una caída entera: `www` se leyó como el
+   * subdominio de un gimnasio y nadie pudo entrar. Una constante por entorno
+   * no se equivoca sola.
+   */
+  dominioBase: 'trainessfit.com',
 };

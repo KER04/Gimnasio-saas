@@ -46,6 +46,11 @@ export interface TenantResumen {
   clientes: number | null;
   membresias_activas: number | null;
   ultima_venta: string | null;
+  /** Hasta cuándo puede entrar. `null` = sin límite, no "sin acceso". */
+  acceso_hasta: string | null;
+  /** Días que le quedan. `null` si no tiene límite; negativo si ya venció.
+   * Lo calcula el servidor: es el mismo reloj que aplica el corte. */
+  dias_de_acceso: number | null;
 }
 
 export interface SuscripcionResumen {
@@ -71,11 +76,6 @@ export interface TenantDetalle extends TenantResumen {
   minutos_antipassback: number;
   fecha_cancelacion: string | null;
   fecha_purga_datos: string | null;
-  /** Hasta cuándo puede entrar. `null` = sin límite, no "sin acceso". */
-  acceso_hasta: string | null;
-  /** Días que le quedan. `null` si no tiene límite; negativo si ya venció.
-   * Lo calcula el servidor: es el mismo reloj que aplica el corte. */
-  dias_de_acceso: number | null;
   creado_en: string;
   actualizado_en: string;
   /** `null` si el gimnasio todavía no tiene contrato vigente. */

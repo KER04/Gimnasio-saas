@@ -18,7 +18,23 @@
     <div class="rounded-xl bg-primary px-5 py-5 sm:px-6 flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
         <h1 class="text-headline-lg-mobile sm:text-headline-lg text-on-primary">{{ g.nombre_comercial }}</h1>
-        <p class="mt-1 text-body-md text-primary-fixed font-mono">{{ g.subdominio }}</p>
+        <!-- La dirección completa y copiable, no el subdominio suelto:
+             mandársela al cliente es el gesto que sigue a darlo de alta. -->
+        <div class="mt-1 flex flex-wrap items-center gap-2">
+          <a [href]="enlace()" target="_blank" rel="noopener"
+             class="text-body-md text-primary-fixed font-mono underline underline-offset-2 break-all">
+            {{ host() }}
+          </a>
+          <button type="button" (click)="copiarEnlace()"
+                  class="inline-flex items-center gap-1 rounded-full bg-on-primary/15 px-2.5 py-1
+                         text-xs text-on-primary hover:bg-on-primary/25 transition-colors"
+                  aria-label="Copiar la dirección del gimnasio">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+              {{ copiado() ? 'check' : 'content_copy' }}
+            </span>
+            {{ copiado() ? 'Copiada' : 'Copiar' }}
+          </button>
+        </div>
       </div>
       <div class="flex items-center gap-3 shrink-0">
         <span [class]="claseEstado(g.estado)">{{ etiquetaEstado(g.estado) }}</span>

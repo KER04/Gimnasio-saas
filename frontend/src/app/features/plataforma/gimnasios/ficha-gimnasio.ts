@@ -19,6 +19,7 @@ import {
   UsuarioDeGimnasio,
 } from '../../../core/models/plataforma.model';
 import { DialogoService } from '../../../shared/dialogo/dialogo.service';
+import { enlaceDelGimnasio, hostDelGimnasio } from '../../../core/tenant/enlace-gimnasio.util';
 import { aplicarErrores } from '../../../core/utils/errores-formulario';
 
 type ErroresDeCampo = Record<string, string | string[]>;
@@ -661,5 +662,33 @@ export class PlataformaFichaGimnasio {
   protected dinero(valor: string): string {
     const numero = Number(valor);
     return Number.isNaN(numero) ? valor : numero.toLocaleString('es-CO');
+  }
+
+  // --- La dirección del gimnasio ---
+
+  /** Lo que se enseña: `powerfit.trainessfit.com`. */
+  protected readonly host = computed(() => hostDelGimnasio(this.gimnasio()?.subdominio ?? ''));
+
+  /** Lo que se abre y se copia, ya con protocolo. */
+  protected readonly enlace = computed(() => enlaceDelGimnasio(this.gimnasio()?.subdominio ?? ''));
+
+  protected readonly copiado = signal(false);
+
+  protected copiarEnlace(): void {
+    const enlace = this.enlace();
+    if (!enlace) {
+      return;
+    }
+    navigator.clipboard.writeText(enlace).then(
+      () => {
+        this.copiado.set(true);
+        // Se olvida solo: un "copiada" que se queda fijo deja de decir nada.
+        setTimeout(() => this.copiado.set(false), 2000);
+      },
+      () => {
+        // Sin permiso de portapapeles el enlace sigue visible y se puede
+        // seleccionar a mano. Un error por copiar una URL sobra.
+      },
+    );
   }
 }

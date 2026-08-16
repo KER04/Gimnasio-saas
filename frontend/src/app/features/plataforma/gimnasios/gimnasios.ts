@@ -6,12 +6,18 @@ import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { PlataformaService } from '../../../core/services/plataforma.service';
+import { enlaceDelGimnasio, hostDelGimnasio } from '../../../core/tenant/enlace-gimnasio.util';
 import {
   ETIQUETAS_ESTADO_TENANT,
   EstadoTenant,
   OPCIONES_ESTADO_TENANT,
   TenantResumen,
 } from '../../../core/models/plataforma.model';
+
+/** A partir de cuántos días se considera que un acceso está por acabarse.
+ * El mismo umbral con el que se avisa dentro del gimnasio, para que las dos
+ * pantallas no cuenten historias distintas. */
+const DIAS_POR_VENCER = 7;
 
 /** Colores del estado del contrato. Prueba y mora avisan sin alarmar;
  * suspendido y cancelado sí tienen que saltar a la vista. */
@@ -62,6 +68,18 @@ export class PlataformaGimnasios {
   protected readonly clientesEnPagina = computed(() =>
     this.gimnasios().reduce((total, g) => total + (g.clientes ?? 0), 0),
   );
+
+  /** Cuántos están por acabárseles el acceso, o ya vencidos.
+   *
+   * Es la pregunta con la que se entra a esta pantalla, y hasta ahora había
+   * que abrir los gimnasios de uno en uno para responderla. */
+  protected readonly porVencer = computed(() =>
+    this.gimnasios().filter((g) => g.dias_de_acceso !== null && g.dias_de_acceso <= DIAS_POR_VENCER),
+  );
+
+  /** El último enlace copiado, para confirmarlo sin un diálogo. Se olvida
+   * solo: un "copiado" que se queda fijo deja de significar nada. */
+  protected readonly copiado = signal<string | null>(null);
 
   constructor() {
     this.buscar.valueChanges
@@ -141,6 +159,77 @@ export class PlataformaGimnasios {
 
   protected numero(valor: number | null): string {
     return valor === null ? '—' : valor.toLocaleString('es-CO');
+  }
+
+  // --- El enlace del gimnasio ---
+
+  protected host(gimnasio: TenantResumen): string {
+    return hostDelGimnasio(gimnasio.subdominio);
+  }
+
+  protected enlace(gimnasio: TenantResumen): string {
+    return enlaceDelGimnasio(gimnasio.subdominio);
+  }
+
+  /**
+   * Copia la dirección al portapapeles.
+   *
+   * `stopPropagation` porque la fila entera navega a la ficha: sin esto,
+   * copiar el enlace abriría además el gimnasio, y el usuario acabaría en
+   * otra pantalla sin haberlo pedido.
+   */
+  protected copiar(gimnasio: TenantResumen, evento: Event): void {
+    evento.stopPropagation();
+    const enlace = this.enlace(gimnasio);
+    if (!enlace) {
+      return;
+    }
+    navigator.clipboard.writeText(enlace).then(
+      () => {
+        this.copiado.set(gimnasio.uuid_publico);
+        setTimeout(() => {
+          // Solo se borra si nadie copió otro mientras tanto.
+          if (this.copiado() === gimnasio.uuid_publico) {
+            this.copiado.set(null);
+          }
+        }, 2000);
+      },
+      () => {
+        // Sin permiso de portapapeles no hay nada que hacer desde aquí, y
+        // fallar en silencio es mejor que un error por copiar una URL: el
+        // enlace sigue visible y se puede seleccionar a mano.
+      },
+    );
+  }
+
+  // --- El acceso ---
+
+  /** El acceso en palabras. `null` es SIN LÍMITE, no "sin acceso". */
+  protected acceso(dias: number | null): string {
+    if (dias === null) {
+      return 'Sin límite';
+    }
+    if (dias < 0) {
+      return 'Vencido';
+    }
+    if (dias === 0) {
+      return 'Vence hoy';
+    }
+    return dias === 1 ? 'Mañana' : `${dias} días`;
+  }
+
+  protected claseAcceso(dias: number | null): string {
+    const base = 'inline-block rounded-full px-2 py-0.5 text-xs font-medium ';
+    if (dias === null) {
+      return `${base}text-on-surface-variant`;
+    }
+    if (dias <= 0) {
+      return `${base}bg-danger-bg text-danger-text`;
+    }
+    if (dias <= DIAS_POR_VENCER) {
+      return `${base}bg-warning-bg text-warning-text`;
+    }
+    return `${base}text-on-surface-variant`;
   }
 
   /** `ultima_venta` es un INSTANTE. Sale como "hace 3 días" porque lo que

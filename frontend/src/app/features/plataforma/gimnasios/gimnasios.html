@@ -56,6 +56,27 @@
     <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2">{{ error() }}</p>
   }
 
+  <!-- El acceso lo concede el proveedor a mano y caduca solo. Sin este aviso,
+       enterarse de que a un cliente se le acabó exige abrir los gimnasios de
+       uno en uno, y el que no se abre es el que se cae. -->
+  @if (porVencer().length > 0) {
+    <div class="rounded-xl bg-warning-bg px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-1"
+         role="status">
+      <span class="material-symbols-outlined text-warning-text shrink-0" aria-hidden="true">schedule</span>
+      <p class="text-sm text-warning-text">
+        <strong>{{ porVencer().length }}</strong>
+        {{ porVencer().length === 1 ? 'gimnasio de esta página tiene' : 'gimnasios de esta página tienen' }}
+        el acceso vencido o a punto de vencer:
+        <!-- Se nombran. Un contador obliga a buscarlos por la tabla, y son
+             pocos justamente cuando urgen. -->
+        @for (g of porVencer(); track g.uuid_publico) {
+          <button type="button" class="underline underline-offset-2 font-medium"
+                  (click)="verFicha(g)">{{ g.nombre_comercial }}</button>{{ $last ? '.' : ', ' }}
+        }
+      </p>
+    </div>
+  }
+
   @if (cargando()) {
     <div class="card-base p-8 flex items-center justify-center text-on-surface-variant text-sm">
       Cargando gimnasios…
@@ -81,6 +102,7 @@
             <tr class="bg-secondary-container/40 text-left">
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Gimnasio</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Estado</th>
+              <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Acceso</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Sedes</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Usuarios</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Clientes</th>
@@ -101,12 +123,29 @@
                     </span>
                     <div class="min-w-0">
                       <p class="font-medium text-on-surface truncate">{{ g.nombre_comercial }}</p>
-                      <p class="text-xs text-on-surface-variant font-mono">{{ g.subdominio }}</p>
+                      <!-- La dirección con la que entra el gimnasio, no su
+                           identificador: es lo que hay que mandarle al
+                           cliente, y así se puede copiar o abrir de aquí. -->
+                      <span class="flex items-center gap-1 min-w-0">
+                        <a [href]="enlace(g)" target="_blank" rel="noopener"
+                           (click)="$event.stopPropagation()"
+                           class="text-xs font-mono text-primary hover:underline truncate">{{ host(g) }}</a>
+                        <button type="button" (click)="copiar(g, $event)"
+                                class="shrink-0 text-on-surface-variant hover:text-on-surface"
+                                [attr.aria-label]="'Copiar la dirección de ' + g.nombre_comercial">
+                          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                            {{ copiado() === g.uuid_publico ? 'check' : 'content_copy' }}
+                          </span>
+                        </button>
+                      </span>
                     </div>
                   </div>
                 </td>
                 <td class="px-4 py-3">
                   <span [class]="claseEstado(g.estado)">{{ etiquetaEstado(g.estado) }}</span>
+                </td>
+                <td class="px-4 py-3">
+                  <span [class]="claseAcceso(g.dias_de_acceso)">{{ acceso(g.dias_de_acceso) }}</span>
                 </td>
                 <td class="px-4 py-3 text-right text-on-surface-variant">{{ numero(g.sedes) }}</td>
                 <td class="px-4 py-3 text-right text-on-surface-variant">{{ numero(g.usuarios) }}</td>
@@ -132,9 +171,23 @@
               </span>
               <div class="flex-1 min-w-0">
                 <p class="font-medium text-on-surface truncate">{{ g.nombre_comercial }}</p>
-                <p class="text-xs font-mono text-on-surface-variant">{{ g.subdominio }}</p>
+                <span class="flex items-center gap-1 min-w-0">
+                  <a [href]="enlace(g)" target="_blank" rel="noopener"
+                     (click)="$event.stopPropagation()"
+                     class="text-xs font-mono text-primary truncate">{{ host(g) }}</a>
+                  <button type="button" (click)="copiar(g, $event)"
+                          class="shrink-0 text-on-surface-variant"
+                          [attr.aria-label]="'Copiar la dirección de ' + g.nombre_comercial">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      {{ copiado() === g.uuid_publico ? 'check' : 'content_copy' }}
+                    </span>
+                  </button>
+                </span>
               </div>
-              <span [class]="claseEstado(g.estado)" class="shrink-0">{{ etiquetaEstado(g.estado) }}</span>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span [class]="claseEstado(g.estado)">{{ etiquetaEstado(g.estado) }}</span>
+                <span [class]="claseAcceso(g.dias_de_acceso)">{{ acceso(g.dias_de_acceso) }}</span>
+              </div>
             </div>
             <div class="grid grid-cols-4 gap-2 text-center">
               <div>
