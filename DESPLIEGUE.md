@@ -55,6 +55,7 @@ Los nombres NO son los genéricos de un tutorial: este proyecto lee los suyos.
 | `DJANGO_ALLOWED_HOSTS` | tu dominio, p. ej. `miapp.up.railway.app` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://miapp.up.railway.app` |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | la URL del frontend, p. ej. `https://mifront.up.railway.app` |
+| `DJANGO_LOG_LEVEL` | opcional, `WARNING` por defecto. Sube a `INFO` para diagnosticar sin desplegar |
 | `DB_NAME` | `${{Postgres.PGDATABASE}}` |
 | `DB_HOST` | `${{Postgres.PGHOST}}` |
 | `DB_PORT` | `${{Postgres.PGPORT}}` |
