@@ -57,33 +57,30 @@
           </div>
 
           <div>
-            <label for="cedula" class="block text-sm font-medium text-on-surface mb-1">Cédula *</label>
+            <label for="cedula" class="block text-sm font-medium text-on-surface mb-1">
+              Cédula <span class="text-on-surface-variant font-normal">(opcional)</span>
+            </label>
             <input id="cedula" type="text" inputmode="numeric" class="field-input" formControlName="cedula" />
-            @if (form.controls.cedula.invalid && form.controls.cedula.touched) {
-              <p class="mt-1 text-xs text-danger-text">La cédula es obligatoria.</p>
-            }
             @if (errorDe('cedula'); as err) {
               <p class="mt-1 text-xs text-danger-text">{{ err }}</p>
             }
           </div>
 
           <div>
-            <label for="telefono" class="block text-sm font-medium text-on-surface mb-1">Teléfono *</label>
+            <label for="telefono" class="block text-sm font-medium text-on-surface mb-1">
+              Teléfono <span class="text-on-surface-variant font-normal">(opcional)</span>
+            </label>
             <input id="telefono" type="text" inputmode="numeric" class="field-input" formControlName="telefono" />
-            @if (form.controls.telefono.invalid && form.controls.telefono.touched) {
-              <p class="mt-1 text-xs text-danger-text">El teléfono es obligatorio.</p>
-            }
             @if (errorDe('telefono'); as err) {
               <p class="mt-1 text-xs text-danger-text">{{ err }}</p>
             }
           </div>
 
           <div class="sm:col-span-2">
-            <label for="direccion" class="block text-sm font-medium text-on-surface mb-1">Dirección *</label>
+            <label for="direccion" class="block text-sm font-medium text-on-surface mb-1">
+              Dirección <span class="text-on-surface-variant font-normal">(opcional)</span>
+            </label>
             <input id="direccion" type="text" class="field-input" formControlName="direccion" />
-            @if (form.controls.direccion.invalid && form.controls.direccion.touched) {
-              <p class="mt-1 text-xs text-danger-text">La dirección es obligatoria.</p>
-            }
             @if (errorDe('direccion'); as err) {
               <p class="mt-1 text-xs text-danger-text">{{ err }}</p>
             }

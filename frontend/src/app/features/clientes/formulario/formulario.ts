@@ -24,7 +24,7 @@ type ErroresDeCampo = Record<string, string | string[]>;
 
 type FormaPago = 'efectivo' | 'transferencia';
 
-const ETIQUETAS_TIPO_PLAN: Record<TipoPlan, string> = {
+const ETIQUETAS_TIPO_PLAN: Record<string, string> = {
   mensual: 'Mensual',
   quincenal: 'Quincenal',
   por_sesion: 'Por sesión',
@@ -109,9 +109,9 @@ export class ClientesFormulario {
 
   protected readonly form = this.fb.nonNullable.group({
     nombre: this.fb.nonNullable.control('', [Validators.required]),
-    cedula: this.fb.nonNullable.control('', [Validators.required]),
-    telefono: this.fb.nonNullable.control('', [Validators.required]),
-    direccion: this.fb.nonNullable.control('', [Validators.required]),
+    cedula: this.fb.nonNullable.control('',),
+    telefono: this.fb.nonNullable.control('',),
+    direccion: this.fb.nonNullable.control('',),
     sexo: this.fb.nonNullable.control<Sexo | ''>(''),
     sede_origen: this.fb.nonNullable.control<number | ''>(''),
     // Membresía/pago (solo alta, ver plantilla: sección oculta en edición).
@@ -245,9 +245,12 @@ export class ClientesFormulario {
         next: (cliente) => {
           this.form.patchValue({
             nombre: cliente.nombre,
-            cedula: cliente.cedula,
-            telefono: cliente.telefono,
-            direccion: cliente.direccion,
+            // Los tres son opcionales y llegan en `null` cuando no se
+            // tomaron; los controles son `nonNullable`, así que se traducen a
+            // cadena vacía para que el campo salga en blanco.
+            cedula: cliente.cedula ?? '',
+            telefono: cliente.telefono ?? '',
+            direccion: cliente.direccion ?? '',
             sexo: cliente.sexo ?? '',
             sede_origen: cliente.sede_origen,
           });
@@ -331,9 +334,15 @@ export class ClientesFormulario {
     const valores = this.form.getRawValue();
     const payload = {
       nombre: valores.nombre.trim(),
-      cedula: valores.cedula.trim(),
-      telefono: valores.telefono.trim(),
-      direccion: valores.direccion.trim(),
+      // Campos opcionales: si se dejan en blanco viajan en `null`, no como
+      // cadena vacía. En la base, la cédula vacía violaría el check de
+      // formato y, peor, haría chocar entre sí a todos los clientes sin
+      // cédula por el índice único (tenant, cedula); con `null` no hay
+      // choque. El backend acepta ambas formas, pero mandar lo correcto
+      // desde aquí evita depender de esa red de seguridad.
+      cedula: valores.cedula.trim() || null,
+      telefono: valores.telefono.trim() || null,
+      direccion: valores.direccion.trim() || null,
       sexo: valores.sexo || null,
       // La sede es opcional: si no se elige, se OMITE del cuerpo en vez de
       // mandarla en `null`. El backend deduce entonces la sede del usuario.

@@ -130,7 +130,7 @@
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-sm font-medium text-on-surface">{{ m.cliente_nombre }}</span>
                         <span class="block truncate text-xs text-on-surface-variant">
-                          {{ m.plan_nombre }} · {{ m.cliente_telefono }}
+                          {{ m.plan_nombre }} · {{ m.cliente_telefono ?? 'sin teléfono' }}
                         </span>
                       </span>
                       <span [class]="claseVencimiento(m.dias_restantes)">

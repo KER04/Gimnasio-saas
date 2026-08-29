@@ -73,6 +73,12 @@ def _siguiente_consecutivo(sede_id, using='default'):
 
 # RF-07: mapeo entre el tipo de plan y la subcategoría de ingreso "Planes"
 # sembrada por `crear_tenant` (apps/plataforma/management/commands/crear_tenant.py).
+#
+# Solo cubre las tres frecuencias de fábrica. La frecuencia de un plan es
+# texto libre (cada gimnasio puede guardar la suya: "Semanal", "Trimestral"...,
+# ver `PlanAdminSerializer`), así que este mapa se consulta con `.get()` y
+# nunca con `[...]`: lo segundo reventaba con un KeyError -- un 500 crudo -- al
+# cobrar un plan con una frecuencia propia.
 _SUBCATEGORIA_INGRESO_POR_TIPO_PLAN = {
     Plan.TipoPlan.MENSUAL: 'Mensual',
     Plan.TipoPlan.QUINCENAL: 'Quincenal',
@@ -124,17 +130,40 @@ def _derivar_categoria_ingreso_plan(plan, tenant, using='default'):
             )
         return categoria
 
-    subcategoria = _SUBCATEGORIA_INGRESO_POR_TIPO_PLAN[plan.tipo]
+    # Una frecuencia propia del gimnasio ("Semanal") no tiene subcategoría
+    # sembrada: la suya es su propio nombre.
+    es_de_fabrica = plan.tipo in _SUBCATEGORIA_INGRESO_POR_TIPO_PLAN
+    subcategoria = _SUBCATEGORIA_INGRESO_POR_TIPO_PLAN.get(plan.tipo, plan.tipo)
+
     categoria = (
         CategoriaIngreso.objects.using(using)
         .filter(tenant=tenant, nombre='Planes', subcategoria=subcategoria)
         .first()
     )
-    if categoria is None:
+    if categoria is not None:
+        return categoria
+
+    if es_de_fabrica:
+        # Las tres de fábrica SÍ las siembra el aprovisionamiento: que falte
+        # una significa que el tenant está mal creado, y crearla al vuelo
+        # taparía el problema de fondo.
         raise VentaError(
             f'No existe la categoría de ingreso "Planes / {subcategoria}" '
             'configurada para este gimnasio.'
         )
+
+    # Frecuencia inventada por el gimnasio: se crea su subcategoría la primera
+    # vez que se cobra un plan con ella. La alternativa —mandarlo todo a un
+    # cajón "Otros"— haría que el informe de ingresos (RF-07) mezclara las
+    # semanales con las trimestrales. `es_sistema=False`: no la sembró el
+    # aprovisionamiento, así que el gimnasio puede gestionarla como suya.
+    #
+    # `get_or_create` y no `create` por la carrera entre dos cobros
+    # simultáneos del primer plan de una frecuencia nueva: `uq_catingr_nombre`
+    # (tenant, nombre, subcategoria) haría fallar al segundo.
+    categoria, _ = CategoriaIngreso.objects.using(using).get_or_create(
+        tenant=tenant, nombre='Planes', subcategoria=subcategoria,
+    )
     return categoria
 
 

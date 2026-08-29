@@ -12,6 +12,8 @@ Estructura:
   cartera del cliente (Parte B6), sin exponer costos (este endpoint no exige
   ``costos.ver``).
 """
+import re
+
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
@@ -20,6 +22,11 @@ from apps.organizacion.models import Sede, UsuarioSede
 from apps.ventas.models import DetalleVenta, Pago
 
 from .models import AutorizacionDatos, Cliente
+
+# Misma regla que el check ``ck_clientes_cedula`` de la base de datos
+# (``apps/clientes/migrations/0001_initial.py``). Se replica aquí para poder
+# responder un 400 explicativo en vez de un 500 por ``IntegrityError``.
+RE_CEDULA = re.compile(r'^[0-9A-Za-z.-]{4,20}$')
 
 # ---------------------------------------------------------------------------
 # Resolución de la sede de origen cuando no viene explícita en el POST
@@ -153,9 +160,15 @@ class ClienteSerializer(serializers.ModelSerializer):
             # Obligatorios en la creación según RF-03; ver Meta.fields de
             # abajo para sexo/sede_origen ("adicionales").
             'nombre': {'required': True},
-            'cedula': {'required': True},
-            'telefono': {'required': True},
-            'direccion': {'required': True},
+            # RF-03: "adicionales" (no obligatorios). Los tres admiten
+            # además venir vacíos ("") o en `null`: un formulario que no los
+            # rellena manda lo uno o lo otro, y ambas cosas significan "no se
+            # tomó el dato". `validate()` las unifica en `None` antes de
+            # guardar -- ver allí por qué la cadena vacía no puede llegar a la
+            # columna.
+            'cedula': {'required': False, 'allow_null': True, 'allow_blank': True},
+            'telefono': {'required': False, 'allow_null': True, 'allow_blank': True},
+            'direccion': {'required': False, 'allow_null': True, 'allow_blank': True},
             # `allow_null` además de `required=False`: no es lo mismo omitir el
             # campo que enviarlo en `null`, y un cliente que representa "sin
             # elegir" con `null` —lo natural en un selector vacío de un
@@ -178,6 +191,35 @@ class ClienteSerializer(serializers.ModelSerializer):
         # PATCH parcial: no exigir los obligatorios si no vienen en el
         # cuerpo (ya existen en la fila). En creación (POST), `required=True`
         # en extra_kwargs ya los exige.
+
+        # Los tres campos opcionales llegan como "" desde cualquier
+        # formulario que no los rellene, y la cadena vacía NO puede guardarse:
+        #
+        # - `ck_clientes_cedula` exige la regex de 4 a 20 caracteres, que ""
+        #   no cumple: un IntegrityError crudo, es decir un 500.
+        # - `uq_clientes_cedula (tenant, cedula)` haría chocar entre sí a
+        #   TODOS los clientes sin cédula, así que el segundo ya no se podría
+        #   dar de alta. Con NULL no hay choque: PostgreSQL no compara nulos
+        #   entre sí en un índice único.
+        #
+        # Por eso "" y `null` se unifican aquí en `None`: significan lo mismo
+        # ("no se tomó el dato") y solo uno de los dos es almacenable.
+        for campo in ('cedula', 'telefono', 'direccion'):
+            if campo in attrs:
+                attrs[campo] = (attrs[campo] or '').strip() or None
+
+        # Si la cédula SÍ viene, se valida contra la misma regla que el check
+        # de la base de datos: un 400 con mensaje en español y señalando el
+        # campo, en vez de un 500 al hacer el INSERT.
+        cedula = attrs.get('cedula')
+        if cedula is not None and not RE_CEDULA.match(cedula):
+            raise serializers.ValidationError({
+                'cedula': (
+                    'La cédula debe tener entre 4 y 20 caracteres y solo puede '
+                    'contener números, letras, puntos o guiones.'
+                ),
+            })
+
         return attrs
 
     def create(self, validated_data):

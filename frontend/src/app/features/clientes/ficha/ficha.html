@@ -25,7 +25,7 @@
         <span class="badge-danger">Inactivo</span>
         }
       </div>
-      <p class="mt-1 font-mono text-sm text-primary-fixed">{{ c.cedula }}</p>
+      <p class="mt-1 font-mono text-sm text-primary-fixed">{{ c.cedula ?? '—' }}</p>
     </div>
 
     @if (puedeGestionar()) {
@@ -72,11 +72,11 @@
     <div class="card-base p-5 sm:p-6 grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
       <div>
         <p class="text-xs uppercase tracking-wide text-on-surface-variant">Teléfono</p>
-        <p class="text-sm text-on-surface mt-0.5">{{ c.telefono }}</p>
+        <p class="text-sm text-on-surface mt-0.5">{{ c.telefono ?? '—' }}</p>
       </div>
       <div>
         <p class="text-xs uppercase tracking-wide text-on-surface-variant">Dirección</p>
-        <p class="text-sm text-on-surface mt-0.5">{{ c.direccion }}</p>
+        <p class="text-sm text-on-surface mt-0.5">{{ c.direccion ?? '—' }}</p>
       </div>
       <div>
         <p class="text-xs uppercase tracking-wide text-on-surface-variant">Sexo</p>

@@ -123,21 +123,83 @@ class ClienteCrudTestCase(TestCase):
         self.assertEqual(respuesta.status_code, 201, respuesta.content)
         self.assertEqual(respuesta.json()['sede_origen'], datos['sede'].id)
 
-    def test_falta_un_obligatorio_da_400_con_mensaje_claro(self):
-        """Escenario 2: falta 'direccion'."""
+    def test_falta_el_nombre_da_400_con_mensaje_claro(self):
+        """Escenario 2: el nombre es el ÚNICO dato obligatorio."""
         datos = self.datos_a
         respuesta = self.client.post(
             '/api/clientes/',
             data={
-                'nombre': 'Sin Dirección',
                 'cedula': 'NUEVO-0002',
                 'telefono': '3001234567',
+                'direccion': 'Calle 1 # 2-3',
             },
             content_type='application/json',
             **_auth_headers(datos['usuario_admin'], 'cli-crud-a'),
         )
         self.assertEqual(respuesta.status_code, 400, respuesta.content)
-        self.assertIn('direccion', respuesta.json())
+        self.assertIn('nombre', respuesta.json())
+
+    def test_alta_sin_cedula_telefono_ni_direccion_da_201(self):
+        """Los tres son opcionales (RF-03, "adicionales"): quien se apunta en
+        el mostrador sin papeles encima debe poder quedar registrado."""
+        datos = self.datos_a
+        respuesta = self.client.post(
+            '/api/clientes/',
+            data={'nombre': 'Solo Nombre'},
+            content_type='application/json',
+            **_auth_headers(datos['usuario_admin'], 'cli-crud-a'),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        cuerpo = respuesta.json()
+        # En `null`, NO en cadena vacía: "" no cumple el check de formato de
+        # la cédula y además haría chocar entre sí a todos los clientes sin
+        # cédula por el índice único (tenant, cedula).
+        self.assertIsNone(cuerpo['cedula'])
+        self.assertIsNone(cuerpo['telefono'])
+        self.assertIsNone(cuerpo['direccion'])
+
+    def test_los_campos_vacios_se_guardan_como_nulos(self):
+        """Un formulario que no rellena esos campos manda ``""``, no los
+        omite. Debe entenderse igual que omitirlos."""
+        datos = self.datos_a
+        respuesta = self.client.post(
+            '/api/clientes/',
+            data={'nombre': 'Con Vacíos', 'cedula': '', 'telefono': '  ', 'direccion': ''},
+            content_type='application/json',
+            **_auth_headers(datos['usuario_admin'], 'cli-crud-a'),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        cuerpo = respuesta.json()
+        self.assertIsNone(cuerpo['cedula'])
+        self.assertIsNone(cuerpo['telefono'])
+        self.assertIsNone(cuerpo['direccion'])
+
+    def test_dos_clientes_sin_cedula_en_el_mismo_gimnasio(self):
+        """El caso que rompía si la cédula vacía se guardara como ``""``:
+        ``uq_clientes_cedula`` es (tenant, cedula), así que el segundo cliente
+        sin cédula chocaría con el primero. Con NULL no hay choque."""
+        datos = self.datos_a
+        for nombre in ('Primero Sin Cédula', 'Segundo Sin Cédula'):
+            respuesta = self.client.post(
+                '/api/clientes/',
+                data={'nombre': nombre, 'cedula': ''},
+                content_type='application/json',
+                **_auth_headers(datos['usuario_admin'], 'cli-crud-a'),
+            )
+            self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+    def test_cedula_con_formato_invalido_da_400_y_no_500(self):
+        """``ck_clientes_cedula`` exige de 4 a 20 caracteres. Sin validarlo en
+        la API, el INSERT estallaría como IntegrityError (500 crudo)."""
+        datos = self.datos_a
+        respuesta = self.client.post(
+            '/api/clientes/',
+            data={'nombre': 'Cédula Corta', 'cedula': '12'},
+            content_type='application/json',
+            **_auth_headers(datos['usuario_admin'], 'cli-crud-a'),
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('cedula', respuesta.json())
 
     def test_cedula_repetida_en_el_mismo_gimnasio_da_400(self):
         """Escenario 3: NO debe ser un 500."""

@@ -266,14 +266,34 @@
 
           <div>
             <label for="tipo" class="block text-sm font-medium text-on-surface mb-1">Frecuencia</label>
-            <select id="tipo" class="field-input" formControlName="tipo">
-              <option value="mensual">Mensual</option>
-              <option value="quincenal">Quincenal</option>
-              <option value="por_sesion">Por sesión</option>
-            </select>
+            <input
+              id="tipo"
+              type="text"
+              class="field-input"
+              formControlName="tipo"
+              list="frecuencias-plan"
+              maxlength="20"
+              autocomplete="off"
+              placeholder="Mensual, Trimestral, Anual…"
+            />
+            <datalist id="frecuencias-plan">
+              @for (frecuencia of frecuencias(); track frecuencia) {
+                <option [value]="frecuencia"></option>
+              }
+            </datalist>
+            <p class="mt-1 text-xs text-on-surface-variant">
+              Elige una de la lista o escribe una nueva: al guardar queda disponible para los
+              siguientes planes.
+            </p>
+            @if (form.controls.tipo.invalid && form.controls.tipo.touched) {
+              <p class="mt-1 text-xs text-danger-text">Indica la frecuencia (máximo 20 caracteres).</p>
+            }
+            @if (errorDe('tipo'); as err) {
+              <p class="mt-1 text-xs text-danger-text">{{ err }}</p>
+            }
           </div>
 
-          @if (form.controls.tipo.value !== 'por_sesion') {
+          @if (!esPorSesion()) {
             <div>
               <label for="duracion_dias" class="block text-sm font-medium text-on-surface mb-1">Duración (días)</label>
               <input id="duracion_dias" type="number" min="1" class="field-input" formControlName="duracion_dias" />

@@ -163,7 +163,7 @@
                       <span [class]="claseAviso(aviso.estado_calculado)">{{ textoAviso(aviso.dias_restantes) }}</span>
                     </span>
                     <span class="text-xs text-on-surface-variant">
-                      {{ aviso.plan_nombre }} · Tel. {{ aviso.cliente_telefono }}
+                      {{ aviso.plan_nombre }} · Tel. {{ aviso.cliente_telefono ?? '—' }}
                     </span>
                   </button>
                 </li>

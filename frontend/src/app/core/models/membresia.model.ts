@@ -68,7 +68,8 @@ export interface MembresiaPorVencer {
   id: number;
   cliente_id: number;
   cliente_nombre: string;
-  cliente_telefono: string;
+  /** `null` si el cliente se dio de alta sin teléfono: el dato es opcional. */
+  cliente_telefono: string | null;
   plan_id: number;
   plan_nombre: string;
   sede_id: number;

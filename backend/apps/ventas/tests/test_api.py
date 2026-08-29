@@ -16,7 +16,8 @@ from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.core.tenant import tenant_context
-from apps.ventas.models import DetalleVenta, Pago, Venta
+from apps.membresias.models import Membresia, Plan
+from apps.ventas.models import CategoriaIngreso, DetalleVenta, Pago, Venta
 from apps.ventas.services import registrar_venta
 
 from .factories import crear_escenario_pos
@@ -330,3 +331,83 @@ class VentaApiSmokeTestCase(TestCase):
         )
         self.assertEqual(respuesta_clientes.status_code, 200, respuesta_clientes.content)
         self.assertEqual(respuesta_clientes.json()['count'], 1)
+
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
+class VentaDePlanConFrecuenciaLibreTestCase(TestCase):
+    """Vender un plan cuya frecuencia se inventó el gimnasio ("Semanal").
+
+    RF-07 deriva la categoría de ingreso del ``tipo`` del plan, y solo estaban
+    contempladas las tres frecuencias de fábrica: cualquier otra reventaba con
+    un ``KeyError`` (500 crudo) al cobrar, que es justo el momento en que hay
+    alguien esperando en el mostrador.
+    """
+
+    databases = {'default', 'ddl'}
+    SUBDOMINIO = 'venta-frec'
+
+    @classmethod
+    def setUpTestData(cls):
+        cache.clear()
+        cls.datos = crear_escenario_pos(cls.SUBDOMINIO, 'VF')
+        with tenant_context(cls.datos['tenant'].id):
+            cls.plan_semanal = Plan.objects.create(
+                tenant=cls.datos['tenant'], nombre='Semanal VF', tipo='Semanal',
+                duracion_dias=7, precio=Decimal('25000.00'),
+            )
+
+    def _headers(self):
+        return _auth_headers(self.datos['usuario_admin'], self.SUBDOMINIO)
+
+    def test_vender_un_plan_semanal_crea_venta_y_membresia(self):
+        respuesta = self.client.post(
+            '/api/ventas/',
+            data={
+                'sede_id': self.datos['sede'].id,
+                'cliente_id': self.datos['cliente'].id,
+                'items': [{'tipo_item': 'plan', 'plan_id': self.plan_semanal.id, 'cantidad': '1'}],
+                'forma_pago': 'efectivo',
+                'monto_pago_inicial': '25000.00',
+            },
+            content_type='application/json',
+            **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+        with tenant_context(self.datos['tenant'].id):
+            membresia = Membresia.objects.filter(plan=self.plan_semanal).first()
+            self.assertIsNotNone(membresia)
+            # 7 días de vigencia: la duración del plan, venga su frecuencia de
+            # fábrica o la haya escrito el gimnasio.
+            self.assertEqual((membresia.fecha_fin - membresia.fecha_inicio).days, 7)
+
+    def test_el_ingreso_se_categoriza_bajo_planes_con_su_frecuencia(self):
+        """RF-07: el dinero no cae en un cajón de sastre. La subcategoría se
+        crea con el nombre de la frecuencia del gimnasio, así que el informe
+        de ingresos sigue separando "Planes / Semanal" de "Planes / Mensual".
+        """
+        respuesta = self.client.post(
+            '/api/ventas/',
+            data={
+                'sede_id': self.datos['sede'].id,
+                'cliente_id': self.datos['cliente'].id,
+                'items': [{'tipo_item': 'plan', 'plan_id': self.plan_semanal.id, 'cantidad': '1'}],
+                'forma_pago': 'efectivo',
+                'monto_pago_inicial': '25000.00',
+            },
+            content_type='application/json',
+            **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+        with tenant_context(self.datos['tenant'].id):
+            categoria = CategoriaIngreso.objects.filter(
+                nombre='Planes', subcategoria='Semanal',
+            ).first()
+            self.assertIsNotNone(categoria)
+            # `es_sistema=False`: no la sembró el aprovisionamiento, la creó
+            # este gimnasio al inventarse la frecuencia. Así se distingue de
+            # las tres de fábrica, que no se pueden borrar.
+            self.assertFalse(categoria.es_sistema)
+            linea = DetalleVenta.objects.filter(plan=self.plan_semanal).first()
+            self.assertEqual(linea.categoria_ingreso_id, categoria.id)

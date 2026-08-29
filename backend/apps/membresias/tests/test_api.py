@@ -470,3 +470,78 @@ class PlanBajaYReactivacionTestCase(TestCase):
 
         normales = self.client.get('/api/planes/', **self._headers()).json()['results']
         self.assertIn(plan.id, [p['id'] for p in normales])
+
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
+class PlanFrecuenciaLibreTestCase(TestCase):
+    """La frecuencia (tipo) no es una lista cerrada: cada gimnasio puede
+    guardar la suya y a partir de ahí queda como opción elegible en la
+    pantalla, que deduce las opciones del propio catálogo."""
+
+    databases = {'default', 'ddl'}
+    SUBDOMINIO = 'plan-frec'
+
+    @classmethod
+    def setUpTestData(cls):
+        cache.clear()
+        cls.datos = crear_escenario_pos(cls.SUBDOMINIO, 'PF')
+
+    def _headers(self):
+        return _auth_headers(self.datos['usuario_admin'], self.SUBDOMINIO)
+
+    def _crear(self, **campos):
+        cuerpo = {'nombre': 'Plan X', 'precio': '120000.00', 'tipo': 'trimestral', 'duracion_dias': 90}
+        cuerpo.update(campos)
+        return self.client.post(
+            '/api/planes/', cuerpo, content_type='application/json', **self._headers(),
+        )
+
+    def test_una_frecuencia_nueva_se_guarda_tal_cual(self):
+        respuesta = self._crear(nombre='Trimestral PF', tipo='Trimestral')
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        self.assertEqual(respuesta.json()['tipo'], 'Trimestral')
+
+    def test_una_frecuencia_ya_existente_reutiliza_su_grafia(self):
+        """Sin esto, "Trimestral" y "trimestral" saldrían como dos opciones
+        distintas en el desplegable."""
+        self.assertEqual(self._crear(nombre='Trim 1 PF', tipo='Trimestral').status_code, 201)
+        respuesta = self._crear(nombre='Trim 2 PF', tipo='  TRIMESTRAL ')
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        self.assertEqual(respuesta.json()['tipo'], 'Trimestral')
+
+    def test_una_frecuencia_nueva_sigue_exigiendo_duracion(self):
+        """ck_planes_duracion: solo por_sesion se libra de tener
+        vigencia. Debe ser un 400, nunca un 500 del INSERT."""
+        respuesta = self._crear(nombre='Sin Días PF', tipo='Anual', duracion_dias=None)
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('duracion_dias', respuesta.json())
+
+    def test_la_frecuencia_no_puede_quedar_vacia(self):
+        respuesta = self._crear(nombre='Vacía PF', tipo='   ')
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('tipo', respuesta.json())
+
+    def test_asignar_directamente_una_membresia_con_frecuencia_propia(self):
+        """El otro camino, el que no pasa por caja (``POST /api/membresias/``):
+        la vigencia sale de ``duracion_dias``, no de la frecuencia, así que
+        una semanal debe asignarse igual que una mensual."""
+        creacion = self._crear(nombre='Semanal PF', tipo='Semanal', duracion_dias=7)
+        self.assertEqual(creacion.status_code, 201, creacion.content)
+
+        respuesta = self.client.post(
+            '/api/membresias/',
+            data={
+                'cliente_id': self.datos['cliente'].id,
+                'plan_id': creacion.json()['id'],
+                'sede_id': self.datos['sede'].id,
+                'precio_pagado': '25000.00',
+            },
+            content_type='application/json',
+            **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        cuerpo = respuesta.json()
+        self.assertEqual(
+            (datetime.date.fromisoformat(cuerpo['fecha_fin']) - datetime.date.fromisoformat(cuerpo['fecha_inicio'])).days,
+            7,
+        )

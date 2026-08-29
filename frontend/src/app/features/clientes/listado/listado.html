@@ -109,12 +109,12 @@
                       @if (cliente.eliminado_en) {
                         <p class="text-xs text-on-surface-variant">Eliminado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
                       } @else {
-                        <p class="text-xs text-on-surface-variant">{{ cliente.telefono }}</p>
+                        <p class="text-xs text-on-surface-variant">{{ cliente.telefono ?? '—' }}</p>
                       }
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3 text-label-sm font-mono text-on-surface-variant">{{ cliente.cedula }}</td>
+                <td class="px-4 py-3 text-label-sm font-mono text-on-surface-variant">{{ cliente.cedula ?? '—' }}</td>
                 <td class="px-4 py-3">
                   @if (cliente.eliminado_en) {
                     <span class="inline-block rounded-full bg-surface-container-highest px-2 py-0.5 text-xs text-on-surface-variant">
@@ -206,9 +206,9 @@
                 @if (cliente.eliminado_en) {
                   <p class="text-xs text-on-surface-variant">Eliminado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
                 } @else {
-                  <p class="text-xs text-on-surface-variant">{{ cliente.telefono }}</p>
+                  <p class="text-xs text-on-surface-variant">{{ cliente.telefono ?? '—' }}</p>
                 }
-                <p class="text-xs font-mono text-on-surface-variant">{{ cliente.cedula }}</p>
+                <p class="text-xs font-mono text-on-surface-variant">{{ cliente.cedula ?? '—' }}</p>
               </div>
               @if (cliente.eliminado_en) {
                 <span class="shrink-0 rounded-full bg-surface-container-highest px-2 py-0.5 text-[11px] text-on-surface-variant">

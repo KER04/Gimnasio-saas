@@ -27,9 +27,9 @@ class Cliente(models.Model):
     nombre = models.CharField(max_length=150)
     # Única DENTRO del tenant. Nunca global: la misma persona puede estar
     # inscrita en dos gimnasios que sean clientes del SaaS (RF-03).
-    cedula = models.CharField(max_length=20)
-    telefono = models.CharField(max_length=30)
-    direccion = models.CharField(max_length=200)
+    cedula = models.CharField(max_length=20, blank=True, null=True)
+    telefono = models.CharField(max_length=30, blank=True, null=True)
+    direccion = models.CharField(max_length=200, blank=True, null=True)
     sexo = models.CharField(max_length=1, choices=Sexo.choices, null=True, blank=True)
     fecha_registro = models.DateField(db_default=Func(function='CURRENT_DATE', template='%(function)s'))
     activo = models.BooleanField(db_default=True)

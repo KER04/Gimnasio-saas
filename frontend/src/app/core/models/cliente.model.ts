@@ -14,9 +14,11 @@ export type Sexo = 'M' | 'F' | 'O';
 export interface Cliente {
   id: number;
   nombre: string;
-  cedula: string;
-  telefono: string;
-  direccion: string;
+  /** Opcional (RF-03): `null` cuando no se tomó el dato. Lo mismo vale para
+   * `telefono` y `direccion`. Solo el nombre es obligatorio. */
+  cedula: string | null;
+  telefono: string | null;
+  direccion: string | null;
   sexo: Sexo | null;
   sede_origen: number;
   fecha_registro: string;
@@ -65,8 +67,9 @@ export const OPCIONES_ELIMINADOS: { valor: FiltroEliminados; etiqueta: string }[
 export interface ClienteResumen {
   id: number;
   nombre: string;
-  cedula: string;
-  telefono: string;
+  /** Opcionales: `null` si no se tomaron (ver `Cliente`). */
+  cedula: string | null;
+  telefono: string | null;
   activo: boolean;
   membresia_vigente: MembresiaVigenteResumen | null;
   ultima_visita: string | null;
@@ -80,9 +83,11 @@ export interface ClienteResumen {
  * solo se registran en la creación: `update()` las ignora si llegan. */
 export interface ClienteFormulario {
   nombre: string;
-  cedula: string;
-  telefono: string;
-  direccion: string;
+  /** Opcionales: se envían en `null` cuando el campo se deja en blanco, nunca
+   * como cadena vacía (la cédula vacía no es almacenable: ver el formulario). */
+  cedula: string | null;
+  telefono: string | null;
+  direccion: string | null;
   sexo?: Sexo | null;
   sede_origen?: number | null;
   autoriza_tratamiento_datos?: boolean | null;

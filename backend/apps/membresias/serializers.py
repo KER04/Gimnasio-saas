@@ -149,7 +149,21 @@ class PlanAdminSerializer(serializers.ModelSerializer):
     gestión (``PlanViewSet``). ``PlanMiniSerializer``/``PlanSerializer`` de
     arriba son de solo lectura para otras pantallas; este es el único que
     valida entrada.
+
+    La frecuencia (``tipo``) es TEXTO LIBRE, no una lista cerrada: cada
+    gimnasio puede inventarse la suya ("Trimestral", "Anual", "Semanal") y
+    queda disponible como opción a partir de ese momento. Por eso se declara
+    a mano como ``CharField`` en vez de dejar que ``ModelSerializer`` derive
+    un ``ChoiceField`` de ``Plan.TipoPlan``, que rechazaría con un 400
+    cualquier valor nuevo. La columna admite el cambio sin migración: es un
+    ``varchar(20)`` y NO tiene check de valores (el ENUM ``tipo_plan`` del
+    .sql histórico no llegó a la base real -- ver la nota "ENUMs -> varchar"
+    en ``apps.core.migrations.0001_esquema_postgres``). ``Plan.TipoPlan``
+    sigue siendo el atajo del código para las tres frecuencias de siempre,
+    y ``por_sesion`` conserva su significado especial (sin vigencia).
     """
+
+    tipo = serializers.CharField(max_length=20)
 
     class Meta:
         model = Plan
@@ -168,6 +182,26 @@ class PlanAdminSerializer(serializers.ModelSerializer):
             'requiere_entrenador': {'required': False},
             'activo': {'required': False},
         }
+
+    def validate_tipo(self, value):
+        """Normaliza la frecuencia tecleada por el usuario.
+
+        Dos gestos distintos ("Trimestral" y "trimestral") no deben acabar
+        como dos frecuencias distintas en el desplegable, así que si ya
+        existe una que solo se diferencia en mayúsculas o acentuación de
+        espacios, se reutiliza la grafía ya guardada. La consulta ve solo los
+        planes del gimnasio actual: las políticas RLS acotan la tabla.
+        """
+        valor = ' '.join(value.split())
+        if not valor:
+            raise serializers.ValidationError('Indica la frecuencia del plan.')
+
+        existente = (
+            Plan.objects.filter(tipo__iexact=valor)
+            .values_list('tipo', flat=True)
+            .first()
+        )
+        return existente or valor
 
     def validate(self, attrs):
         """Replica ``ck_planes_duracion`` en la capa API: sin esto, un

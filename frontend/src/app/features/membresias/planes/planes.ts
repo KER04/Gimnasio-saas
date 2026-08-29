@@ -16,11 +16,50 @@ import { aplicarErrores } from '../../../core/utils/errores-formulario';
 /** Errores de campo tal como los devuelve DRF: `{"campo": "texto" | ["texto", ...]}`. */
 type ErroresDeCampo = Record<string, string | string[]>;
 
-const ETIQUETAS_TIPO_PLAN: Record<TipoPlan, string> = {
+const ETIQUETAS_TIPO_PLAN: Record<string, string> = {
   mensual: 'Mensual',
   quincenal: 'Quincenal',
   por_sesion: 'Por sesión',
 };
+
+/** Las tres frecuencias de siempre, en el orden en que se ofrecen. El resto
+ * las inventa cada gimnasio escribiéndolas en el formulario. */
+const FRECUENCIAS_BASE: TipoPlan[] = ['mensual', 'quincenal', 'por_sesion'];
+
+/**
+ * Clave para comparar dos frecuencias escritas a mano: sin mayúsculas, sin
+ * tildes y con los espacios y guiones bajos unificados. Así "Trimestral",
+ * "trimestral" y "TRIMESTRAL" son la misma opción del desplegable en vez de
+ * tres, y "Por sesión" reconoce al `por_sesion` que guarda el backend.
+ */
+function claveFrecuencia(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[\s_]+/g, ' ')
+    .trim();
+}
+
+/** Lo guardado -> lo que se lee y se edita ("por_sesion" -> "Por sesión"). */
+function etiquetaFrecuencia(tipo: TipoPlan): string {
+  return ETIQUETAS_TIPO_PLAN[tipo] ?? tipo;
+}
+
+/**
+ * Lo tecleado -> lo que se guarda. Las tres de siempre vuelven a su valor
+ * canónico se escriban como se escriban ("Por sesión", "por sesion" y
+ * "POR_SESION" son todas `por_sesion`, y eso importa: es la única frecuencia
+ * sin vigencia). Cualquier otra cosa se guarda tal cual la escribió el
+ * usuario, con los espacios normalizados.
+ */
+function valorFrecuencia(texto: string): TipoPlan {
+  const clave = claveFrecuencia(texto);
+  const base = FRECUENCIAS_BASE.find(
+    (f) => claveFrecuencia(f) === clave || claveFrecuencia(ETIQUETAS_TIPO_PLAN[f]) === clave,
+  );
+  return base ?? texto.trim().replace(/\s+/g, ' ');
+}
 
 /**
  * Gestión de Membresías: catálogo de planes con CRUD completo (`/api/planes/`).
@@ -71,10 +110,37 @@ export class PlanesListado {
 
   protected readonly titulo = computed(() => (this.planEditando() ? 'Editar Membresía' : 'Nueva Membresía'));
 
+  /**
+   * Opciones que ofrece el campo de frecuencia: las tres de siempre más las
+   * que este gimnasio ya haya guardado en algún plan. De ahí que baste con
+   * escribir una nueva y guardarla para que quede elegible la próxima vez:
+   * la lista se deduce del catálogo, no de una tabla aparte.
+   *
+   * Se comparan por `claveFrecuencia`, así que "Trimestral" y "trimestral"
+   * no salen como dos opciones distintas.
+   */
+  protected readonly frecuencias = computed(() => {
+    const opciones = new Map<string, string>();
+    for (const base of FRECUENCIAS_BASE) {
+      opciones.set(claveFrecuencia(base), etiquetaFrecuencia(base));
+    }
+    for (const plan of this.planes()) {
+      const clave = claveFrecuencia(plan.tipo);
+      if (!opciones.has(clave)) {
+        opciones.set(clave, etiquetaFrecuencia(plan.tipo));
+      }
+    }
+    return [...opciones.values()];
+  });
+
   protected readonly form = this.fb.nonNullable.group({
     nombre: this.fb.nonNullable.control('', [Validators.required]),
     precio: this.fb.nonNullable.control('', [Validators.required, precioValido]),
-    tipo: this.fb.nonNullable.control<TipoPlan>('mensual', [Validators.required]),
+    // El control guarda la frecuencia como se LEE ("Por sesión"), no como se
+    // almacena ("por_sesion"): es un campo de texto con sugerencias, y el
+    // usuario tiene que ver algo escrito en español. `valorFrecuencia` hace
+    // la traducción al enviar. El máximo de 20 es el ancho de la columna.
+    tipo: this.fb.nonNullable.control('Mensual', [Validators.required, Validators.maxLength(20)]),
     duracion_dias: this.fb.nonNullable.control<number | null>(30, [Validators.required, Validators.min(1)]),
     sede: this.fb.nonNullable.control<number | ''>(''),
     requiere_entrenador: this.fb.nonNullable.control(false),
@@ -89,10 +155,12 @@ export class PlanesListado {
 
     // ck_planes_duracion: los planes "por sesión" no tienen duración. El
     // campo se oculta y se deja de exigir cuando se elige ese tipo, y se
-    // vuelve a exigir (mínimo 1 día) para el resto.
+    // vuelve a exigir (mínimo 1 día) para el resto, incluidas las
+    // frecuencias que se inventen aquí: para la base de datos, todo lo que
+    // no sea `por_sesion` tiene vigencia y necesita días.
     this.form.controls.tipo.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((tipo) => {
       const duracion = this.form.controls.duracion_dias;
-      if (tipo === 'por_sesion') {
+      if (valorFrecuencia(tipo) === 'por_sesion') {
         duracion.setValue(null);
         duracion.clearValidators();
       } else {
@@ -138,21 +206,30 @@ export class PlanesListado {
   }
 
   protected etiquetaTipo(tipo: TipoPlan): string {
-    return ETIQUETAS_TIPO_PLAN[tipo] ?? tipo;
+    return etiquetaFrecuencia(tipo);
+  }
+
+  /** Si lo escrito en el campo de frecuencia significa "por sesión": es lo
+   * que decide si se pide duración. Se calcula sobre el valor normalizado,
+   * no sobre el texto crudo. */
+  protected esPorSesion(): boolean {
+    return valorFrecuencia(this.form.controls.tipo.value) === 'por_sesion';
   }
 
   /** Icono del plan según su tipo: hace la fila reconocible de un vistazo
    * sin tener que leer la columna de duración. Los de vigencia usan
    * calendario (mes / quincena); el de sesión, un rayo, porque no cuenta
-   * días sino accesos sueltos. */
+   * días sino accesos sueltos. El rayo es EXCLUSIVO de `por_sesion`: las
+   * frecuencias que invente el gimnasio sí tienen vigencia, así que llevan
+   * calendario como el resto. */
   protected iconoTipo(tipo: TipoPlan): string {
     switch (tipo) {
-      case 'mensual':
-        return 'calendar_month';
+      case 'por_sesion':
+        return 'bolt';
       case 'quincenal':
         return 'date_range';
       default:
-        return 'bolt';
+        return 'calendar_month';
     }
   }
 
@@ -169,7 +246,7 @@ export class PlanesListado {
     this.form.reset({
       nombre: '',
       precio: '',
-      tipo: 'mensual',
+      tipo: 'Mensual',
       duracion_dias: 30,
       sede: '',
       requiere_entrenador: false,
@@ -187,7 +264,7 @@ export class PlanesListado {
       // canónico del backend ("49990.00"); `normalizarPrecio` lo devuelve a
       // su forma al guardar, sin alterar el importe.
       precio: formatearMonto(plan.precio),
-      tipo: plan.tipo,
+      tipo: etiquetaFrecuencia(plan.tipo),
       duracion_dias: plan.duracion_dias,
       sede: plan.sede ?? '',
       requiere_entrenador: plan.requiere_entrenador,
@@ -223,13 +300,18 @@ export class PlanesListado {
     this.guardando.set(true);
 
     const valores = this.form.getRawValue();
+    // La frecuencia viaja normalizada: las tres de siempre a su valor
+    // canónico, y una nueva tal como la escribió el usuario. El backend
+    // vuelve a normalizarla contra las que ya existen en este gimnasio, para
+    // que dos grafías de lo mismo no acaben siendo dos opciones.
+    const tipo = valorFrecuencia(valores.tipo);
     // `precioValido` ya garantizó que normaliza; el `?? ''` es solo para
     // satisfacer al compilador, no un caso alcanzable.
     const datos: PlanFormulario = {
       nombre: valores.nombre.trim(),
       precio: normalizarPrecio(valores.precio) ?? '',
-      tipo: valores.tipo,
-      duracion_dias: valores.tipo === 'por_sesion' ? null : valores.duracion_dias,
+      tipo,
+      duracion_dias: tipo === 'por_sesion' ? null : valores.duracion_dias,
       sede: valores.sede === '' ? null : valores.sede,
       requiere_entrenador: valores.requiere_entrenador,
       activo: valores.activo,
