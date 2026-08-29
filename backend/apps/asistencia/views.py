@@ -86,6 +86,7 @@ class AsistenciaViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets
                 usuario=request.user,
                 metodo=datos['metodo'],
                 cedula=datos.get('cedula'),
+                cliente_id=datos.get('cliente_id'),
                 venta_id=datos.get('venta_id'),
                 autorizado_por_id=datos.get('autorizado_por_id'),
                 motivo_autorizacion=datos.get('motivo_autorizacion'),
@@ -102,19 +103,31 @@ class AsistenciaViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets
 
     @action(detail=False, methods=['get'])
     def verificar(self, request):
-        """``GET /api/asistencias/verificar/?cedula=<n>`` (``clientes.ver``):
-        el panel del recepcionista. NO registra nada, solo informa -- es lo
-        que se mira antes de dejar pasar (RF-15)."""
-        cedula = request.query_params.get('cedula')
-        if not cedula:
-            raise serializers.ValidationError({'cedula': 'Debes indicar la cédula a verificar.'})
+        """``GET /api/asistencias/verificar/?cedula=<n>`` o ``?cliente=<id>``
+        (``clientes.ver``): el panel del recepcionista. NO registra nada, solo
+        informa -- es lo que se mira antes de dejar pasar (RF-15).
 
-        cliente = Cliente.objects.filter(cedula=cedula, eliminado_en__isnull=True).first()
+        Admite las dos formas de señalar a la persona porque la cédula es
+        opcional en su ficha (RF-03): quien no la tiene no podría ser
+        verificado nunca, y el mostrador se quedaría sin forma de comprobar su
+        acceso. ``cliente`` es el id que el propio listado ya conoce.
+        """
+        cedula = request.query_params.get('cedula')
+        cliente_id = request.query_params.get('cliente')
+        if not cedula and not cliente_id:
+            raise serializers.ValidationError({
+                'cedula': 'Debes indicar la cédula (o el id del cliente) a verificar.',
+            })
+
+        vivos = Cliente.objects.filter(eliminado_en__isnull=True)
+        if cliente_id:
+            cliente = vivos.filter(pk=cliente_id).first()
+            no_existe = f'No existe un cliente con el id {cliente_id} en este gimnasio.'
+        else:
+            cliente = vivos.filter(cedula=cedula).first()
+            no_existe = f'No existe un cliente con la cédula "{cedula}" en este gimnasio.'
         if cliente is None:
-            return Response(
-                {'detail': f'No existe un cliente con la cédula "{cedula}" en este gimnasio.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return Response({'detail': no_existe}, status=status.HTTP_404_NOT_FOUND)
 
         # TODAS las membresías del cliente (no solo las vigentes): el panel
         # también debe poder mostrar alertas de "vencida"/"por vencer"

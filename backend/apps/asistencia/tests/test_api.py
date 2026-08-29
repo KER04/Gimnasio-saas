@@ -30,6 +30,7 @@ from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.auditoria.models import Auditoria
+from apps.clientes.models import Cliente
 from apps.core.tenant import tenant_context
 from apps.membresias.models import Membresia
 from apps.plataforma.models import Tenant
@@ -274,3 +275,102 @@ class AislamientoAsistenciaTestCase(TestCase):
             self.assertEqual(
                 Asistencia.objects.filter(cliente=self.datos_b['cliente']).count(), 0,
             )
+
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
+class IngresoSinCedulaTestCase(TestCase):
+    """Un socio dado de alta SIN cédula tiene que poder entrar.
+
+    La cédula es opcional en la ficha (RF-03), pero el control de ingresos
+    solo sabía identificar por ella: quien no la tuviera —todos los clientes
+    importados de la hoja de cálculo del gimnasio, por ejemplo— se quedaba
+    literalmente en la puerta, sin forma de registrar su entrada ni de
+    consultar su acceso.
+    """
+
+    databases = {'default', 'ddl'}
+    SUBDOMINIO = 'asis-sin-ced'
+
+    @classmethod
+    def setUpTestData(cls):
+        cache.clear()
+        cls.datos = crear_escenario_asistencia(cls.SUBDOMINIO, 'SC')
+        with tenant_context(cls.datos['tenant'].id):
+            cls.sin_cedula = Cliente.objects.create(
+                tenant=cls.datos['tenant'], sede_origen=cls.datos['sede'],
+                nombre='Wendy Hoyos', cedula=None, telefono=None, direccion=None,
+            )
+
+    def _headers(self):
+        return _auth_headers(self.datos['usuario_admin'], self.SUBDOMINIO)
+
+    def _con_membresia_vigente(self):
+        hoy = datetime.date.today()
+        with tenant_context(self.datos['tenant'].id):
+            Membresia.objects.create(
+                tenant=self.datos['tenant'], cliente=self.sin_cedula,
+                plan=self.datos['plan_mensual'], sede=self.datos['sede'],
+                vendedor=self.datos['usuario_admin'],
+                fecha_inicio=hoy, fecha_fin=hoy + datetime.timedelta(days=30),
+                precio_pagado=Decimal('33000.00'),
+            )
+
+    def test_verificar_por_id_cuando_no_hay_cedula(self):
+        self._con_membresia_vigente()
+        respuesta = self.client.get(
+            '/api/asistencias/verificar/', {'cliente': self.sin_cedula.id}, **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        cuerpo = respuesta.json()
+        self.assertEqual(cuerpo['cliente']['id'], self.sin_cedula.id)
+        self.assertTrue(cuerpo['puede_ingresar'])
+
+    def test_registrar_ingreso_por_id_cuando_no_hay_cedula(self):
+        self._con_membresia_vigente()
+        respuesta = self.client.post(
+            '/api/asistencias/',
+            data={'metodo': 'manual_cliente', 'cliente_id': self.sin_cedula.id},
+            content_type='application/json', **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        cuerpo = respuesta.json()
+        self.assertEqual(cuerpo['cliente'], self.sin_cedula.id)
+        self.assertTrue(cuerpo['con_membresia_vigente'])
+        # La asistencia deja constancia de CÓMO se le identificó: no se
+        # disfraza de "manual por cédula" alguien que no tiene cédula.
+        self.assertEqual(cuerpo['metodo'], 'manual_cliente')
+
+    def test_sin_membresia_vigente_sigue_exigiendo_autorizacion(self):
+        """La vía nueva no es un atajo: la regla de la decisión 12 (quién
+        autoriza y por qué) se aplica igual que identificando por cédula."""
+        respuesta = self.client.post(
+            '/api/asistencias/',
+            data={'metodo': 'manual_cliente', 'cliente_id': self.sin_cedula.id},
+            content_type='application/json', **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('autoriza', respuesta.json()['detail'])
+
+    def test_manual_cliente_sin_cliente_id_da_400(self):
+        respuesta = self.client.post(
+            '/api/asistencias/', data={'metodo': 'manual_cliente'},
+            content_type='application/json', **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+
+    def test_verificar_sin_cedula_ni_cliente_da_400(self):
+        respuesta = self.client.get('/api/asistencias/verificar/', **self._headers())
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+
+    def test_no_se_puede_registrar_el_ingreso_de_un_cliente_de_otro_gimnasio(self):
+        """El id viaja en el cuerpo, así que la vía nueva es un sitio donde
+        alguien podría intentar colar el id de otro tenant: RLS lo esconde y
+        la respuesta es la misma que si no existiera."""
+        otro = crear_escenario_asistencia('asis-sin-ced-b', 'SD')
+        respuesta = self.client.post(
+            '/api/asistencias/',
+            data={'metodo': 'manual_cliente', 'cliente_id': otro['cliente'].id},
+            content_type='application/json', **self._headers(),
+        )
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn('ya no existe', respuesta.json()['detail'])

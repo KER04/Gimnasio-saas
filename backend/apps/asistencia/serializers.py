@@ -20,12 +20,16 @@ class AsistenciaInputSerializer(serializers.Serializer):
 
     metodo = serializers.ChoiceField(choices=[
         (Asistencia.MetodoAsistencia.MANUAL_CEDULA, 'Manual por cédula'),
+        (Asistencia.MetodoAsistencia.MANUAL_CLIENTE, 'Manual desde el listado'),
         (Asistencia.MetodoAsistencia.SESION_ANONIMA, 'Sesión anónima'),
     ])
     # Obligatoria solo si metodo='manual_cedula' (lo valida el servicio, no
     # este serializer: el mismo criterio que el resto de la API, ver
     # apps.ventas/apps.membresias).
     cedula = serializers.CharField(required=False, allow_blank=True)
+    # Obligatorio solo si metodo='manual_cliente': el socio no tiene cédula
+    # registrada (es opcional) y se le identifica por su id.
+    cliente_id = serializers.IntegerField(required=False)
     # Obligatoria solo si metodo='sesion_anonima'.
     venta_id = serializers.IntegerField(required=False)
     # Obligatorios juntos solo si el cliente NO tiene membresía vigente.

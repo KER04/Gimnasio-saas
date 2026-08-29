@@ -26,12 +26,19 @@ export class AsistenciasService {
 
   /**
    * Panel del recepcionista: dice si el cliente puede pasar y por qué, SIN
-   * registrar nada. Devuelve 404 si la cédula no existe en el gimnasio.
+   * registrar nada. Devuelve 404 si esa persona no existe en el gimnasio.
+   *
+   * Se identifica por cédula o por id: las dos formas, porque la cédula es
+   * opcional en la ficha (RF-03) y quien no la tenga tiene que poder ser
+   * verificado igual. El listado del mostrador ya conoce el id.
    */
-  verificar(cedula: string): Observable<VerificacionAsistencia> {
-    return this.http.get<VerificacionAsistencia>(`${this.base}/verificar/`, {
-      params: new HttpParams().set('cedula', cedula),
-    });
+  verificar(
+    identificador: { cedula: string } | { clienteId: number },
+  ): Observable<VerificacionAsistencia> {
+    const params = 'cedula' in identificador
+      ? new HttpParams().set('cedula', identificador.cedula)
+      : new HttpParams().set('cliente', identificador.clienteId);
+    return this.http.get<VerificacionAsistencia>(`${this.base}/verificar/`, { params });
   }
 
   /**

@@ -22,6 +22,17 @@ class Asistencia(models.Model):
     class MetodoAsistencia(models.TextChoices):
         HUELLA = 'huella', 'Huella'
         MANUAL_CEDULA = 'manual_cedula', 'Manual por cédula'
+        # La cédula es opcional en la ficha del cliente (RF-03), así que no
+        # puede ser la ÚNICA forma de identificar a quien entra: un socio dado
+        # de alta sin ella se quedaba literalmente en la puerta. Recepción lo
+        # elige del listado y se registra por su id.
+        #
+        # Es un método aparte y no un `manual_cedula` con otro identificador
+        # porque la fila de asistencia dice CÓMO se identificó a la persona:
+        # "Manual por cédula" implica que se pidió y se tecleó un documento, y
+        # elegir un nombre de una lista es una identificación más débil. Al
+        # revisar un ingreso discutido, esa diferencia importa.
+        MANUAL_CLIENTE = 'manual_cliente', 'Manual desde el listado'
         SESION_ANONIMA = 'sesion_anonima', 'Sesión anónima'
 
     tenant = models.ForeignKey(

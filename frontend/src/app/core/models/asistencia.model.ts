@@ -14,8 +14,13 @@ import { ClienteResumen, MembresiaResumen } from './cliente.model';
  * mismo que dejarle entrar.
  */
 
-/** Métodos admitidos hoy (`Asistencia.MetodoAsistencia` en el backend). */
-export type MetodoAsistencia = 'manual_cedula' | 'sesion_anonima';
+/** Métodos admitidos hoy (`Asistencia.MetodoAsistencia` en el backend).
+ *
+ * `manual_cliente` existe porque la cédula es opcional en la ficha (RF-03):
+ * a quien no la tenga se le identifica por su id, eligiéndolo en el listado
+ * del mostrador. Es un método distinto y no un `manual_cedula` sin cédula
+ * porque la asistencia deja constancia de CÓMO se identificó a la persona. */
+export type MetodoAsistencia = 'manual_cedula' | 'manual_cliente' | 'sesion_anonima';
 
 /** Una asistencia registrada (`AsistenciaSerializer`). */
 export interface Asistencia {
@@ -61,6 +66,8 @@ export interface RegistrarAsistenciaFormulario {
   metodo: MetodoAsistencia;
   /** Obligatoria con `manual_cedula`. */
   cedula?: string;
+  /** Obligatorio con `manual_cliente`: el socio no tiene cédula registrada. */
+  cliente_id?: number;
   /** Obligatoria con `sesion_anonima` (compra suelta sin membresía). */
   venta_id?: number;
   /** Obligatorios JUNTOS cuando el cliente no tiene membresía vigente. Quien

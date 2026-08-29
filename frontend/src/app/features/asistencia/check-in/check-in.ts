@@ -251,22 +251,12 @@ export class AsistenciaCheckIn {
       return;
     }
 
-    // Sin cédula no hay ingreso que registrar: el endpoint identifica al
-    // cliente por ella y el dato es opcional en la ficha (ver `seleccionar`).
-    if (cliente.cedula === null) {
-      this.errorRegistrar.set(
-        `${cliente.nombre} no tiene cédula registrada, y el ingreso se registra por cédula. ` +
-          'Añádesela en su ficha para poder darle entrada.',
-      );
-      return;
-    }
-
     this.registrandoId.set(cliente.id);
     this.errorRegistrar.set(null);
     this.avisoAntipassback.set(null);
     this.ultimoRegistro.set(null);
 
-    this.asistenciasService.registrar({ metodo: 'manual_cedula', cedula: cliente.cedula }).subscribe({
+    this.asistenciasService.registrar(this.identificar(cliente)).subscribe({
       next: (asistencia) => {
         this.registrandoId.set(null);
         this.ultimoRegistro.set(asistencia);
@@ -288,28 +278,26 @@ export class AsistenciaCheckIn {
     });
   }
 
+  /**
+   * Cómo se identifica a quien entra. Por cédula cuando la tiene —es la
+   * identificación más fuerte y la que ya usaban los gimnasios—, y por id
+   * cuando no: la cédula es opcional en la ficha (RF-03) y un socio dado de
+   * alta sin ella tiene que poder pasar igual, no quedarse en la puerta.
+   */
+  private identificar(cliente: ClienteResumen): RegistrarAsistenciaFormulario {
+    return cliente.cedula === null
+      ? { metodo: 'manual_cliente', cliente_id: cliente.id }
+      : { metodo: 'manual_cedula', cedula: cliente.cedula };
+  }
+
   protected seleccionar(cliente: ClienteResumen): void {
     this.limpiarResultado();
-
-    // La cédula es opcional al dar de alta al cliente, pero el control de
-    // ingresos se hace POR CÉDULA (`/api/asistencias/`, métodos
-    // `manual_cedula` y `sesion_anonima`): sin ella no hay forma de
-    // registrar la entrada de esta persona. Se dice claramente y se señala
-    // la salida, en vez de mandar una petición que el backend rechazaría con
-    // un mensaje mucho más oscuro.
-    if (cliente.cedula === null) {
-      this.errorVerificar.set(
-        `${cliente.nombre} no tiene cédula registrada, y el ingreso se registra por cédula. ` +
-          'Añádesela en su ficha para poder darle entrada.',
-      );
-      return;
-    }
-
     this.verificando.set(true);
 
-    // `verificar` sigue pidiendo la cédula: la búsqueda por nombre se hace
-    // contra el listado de clientes y de ahí sale la cédula exacta.
-    this.asistenciasService.verificar(cliente.cedula).subscribe({
+    // Mismo criterio que `identificar`: por cédula si la tiene, por id si no.
+    this.asistenciasService.verificar(
+      cliente.cedula === null ? { clienteId: cliente.id } : { cedula: cliente.cedula },
+    ).subscribe({
       next: (datos) => {
         this.verificando.set(false);
         this.verificacion.set(datos);
@@ -359,11 +347,8 @@ export class AsistenciaCheckIn {
    * el ingreso ya no necesita autorización. */
   protected renovar(): void {
     const membresia = this.membresiaARenovar();
-    // Se guarda la cédula, no el cliente: es lo único que hace falta para
-    // volver a verificar, y solo hay verificación cuando el cliente la tiene
-    // (es el dato por el que se le buscó).
-    const cedula = this.verificacion()?.cliente.cedula;
-    if (this.procesandoAccion() || !membresia || !cedula) {
+    const cliente = this.verificacion()?.cliente;
+    if (this.procesandoAccion() || !membresia || !cliente) {
       return;
     }
     this.formRenovar.markAllAsTouched();
@@ -384,7 +369,7 @@ export class AsistenciaCheckIn {
         next: () => {
           this.procesandoAccion.set(false);
           this.accion.set('ninguna');
-          this.reverificar(cedula);
+          this.reverificar(cliente);
         },
         error: (error: unknown) => {
           this.procesandoAccion.set(false);
@@ -447,9 +432,11 @@ export class AsistenciaCheckIn {
       });
   }
 
-  private reverificar(cedula: string): void {
+  private reverificar(cliente: ClienteResumen): void {
     this.verificando.set(true);
-    this.asistenciasService.verificar(cedula).subscribe({
+    this.asistenciasService.verificar(
+      cliente.cedula === null ? { clienteId: cliente.id } : { cedula: cliente.cedula },
+    ).subscribe({
       next: (datos) => {
         this.verificando.set(false);
         this.verificacion.set(datos);
@@ -550,21 +537,18 @@ export class AsistenciaCheckIn {
       })
       .subscribe({
         next: (venta) => {
-          // El ingreso nominal se registra por cédula, y la cédula es
-          // opcional en la ficha del cliente. Si este no la tiene, la sesión
-          // se registra como anónima en vez de fallar: el cobro YA se hizo y
-          // dejar la entrada sin registrar sería peor. El vínculo con la
-          // persona no se pierde del todo -- la venta sí lleva su
-          // `cliente_id`--, solo la fila de asistencia queda sin cliente.
-          const entrada: RegistrarAsistenciaFormulario =
-            cliente && cliente.cedula !== null
-              ? {
-                  metodo: 'manual_cedula',
-                  cedula: cliente.cedula,
-                  autorizado_por_id: usuarioId,
-                  motivo_autorizacion: `Sesión suelta pagada (venta #${venta.id})`,
-                }
-              : { metodo: 'sesion_anonima', venta_id: venta.id };
+          // Con cliente identificado la asistencia es nominal, tenga cédula
+          // o no (`identificar` elige cómo). Anónima SOLO cuando de verdad no
+          // se sabe quién entró: es lo que significa ese método, y usarlo
+          // como parche para un socio sin cédula habría dejado su ingreso sin
+          // dueño en el historial.
+          const entrada: RegistrarAsistenciaFormulario = cliente
+            ? {
+                ...this.identificar(cliente),
+                autorizado_por_id: usuarioId,
+                motivo_autorizacion: `Sesión suelta pagada (venta #${venta.id})`,
+              }
+            : { metodo: 'sesion_anonima', venta_id: venta.id };
 
           this.asistenciasService.registrar(entrada).subscribe({
             next: (asistencia) => {
@@ -602,18 +586,6 @@ export class AsistenciaCheckIn {
       return;
     }
 
-    // Solo se llega aquí desde una verificación, que se pide por cédula: si
-    // el cliente no la tuviera no habría panel que registrar. La comprobación
-    // está por lo que el tipo permite (la cédula es opcional), no por un caso
-    // que pueda darse en pantalla.
-    const cedula = datos.cliente.cedula;
-    if (cedula === null) {
-      this.errorRegistrar.set(
-        'Este cliente no tiene cédula registrada y el ingreso se registra por cédula.',
-      );
-      return;
-    }
-
     let autorizacion = {};
     if (datos.requiere_autorizacion) {
       this.formAutorizacion.markAllAsTouched();
@@ -636,7 +608,7 @@ export class AsistenciaCheckIn {
     this.avisoAntipassback.set(null);
 
     this.asistenciasService
-      .registrar({ metodo: 'manual_cedula', cedula, ...autorizacion })
+      .registrar({ ...this.identificar(datos.cliente), ...autorizacion })
       .subscribe({
         next: (asistencia) => {
           this.registrando.set(false);

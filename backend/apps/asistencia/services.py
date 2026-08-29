@@ -108,10 +108,13 @@ def registrar_asistencia(
         sede sale ``sede_id``, no del cuerpo de la petición). Es ``None``
         cuando quien registra es el LECTOR DE HUELLA, que no es una persona;
         en ese caso la sede llega en ``sede_id`` -- la del propio lector.
-    :param metodo: ``MANUAL_CEDULA``, ``SESION_ANONIMA`` o ``HUELLA``.
-    :param cliente_id: obligatorio si ``metodo='huella'``. El agente ya
-        identificó a la persona comparando contra las plantillas de su sede,
-        así que aquí no se vuelve a buscar por cédula.
+    :param metodo: ``MANUAL_CEDULA``, ``MANUAL_CLIENTE``, ``SESION_ANONIMA``
+        o ``HUELLA``.
+    :param cliente_id: obligatorio si ``metodo='huella'`` o
+        ``metodo='manual_cliente'``. En el primer caso el agente ya identificó
+        a la persona comparando contra las plantillas de su sede; en el
+        segundo la eligió recepción en el listado, que es la única vía para
+        un socio sin cédula registrada.
     :param cedula: obligatoria si ``metodo='manual_cedula'``.
     :param venta_id: obligatoria si ``metodo='sesion_anonima'`` (CHECK
         ``ck_asist_anonima``: una sesión anónima siempre viene de una venta).
@@ -172,9 +175,20 @@ def registrar_asistencia(
         if cliente is None:
             raise AsistenciaError(f'No existe un cliente con la cédula "{cedula}".')
         con_membresia_vigente = cliente_tiene_membresia_vigente(cliente.id, using=using)
-    elif metodo == Asistencia.MetodoAsistencia.HUELLA:
+    elif metodo in (
+        Asistencia.MetodoAsistencia.HUELLA,
+        Asistencia.MetodoAsistencia.MANUAL_CLIENTE,
+    ):
+        # Los dos identifican por id y no por cédula, pero por vías distintas:
+        # el lector ya comparó la plantilla, y en `manual_cliente` fue una
+        # persona quien eligió al socio en el listado del mostrador (la única
+        # vía posible para quien no tiene cédula registrada).
+        por_lector = metodo == Asistencia.MetodoAsistencia.HUELLA
         if not cliente_id:
-            raise AsistenciaError('Falta el cliente identificado por el lector.')
+            raise AsistenciaError(
+                'Falta el cliente identificado por el lector.' if por_lector
+                else 'Debes indicar el cliente que entra (cliente_id).'
+            )
         cliente = (
             Cliente.objects.using(using)
             .filter(pk=cliente_id, eliminado_en__isnull=True)
