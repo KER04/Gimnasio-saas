@@ -315,3 +315,72 @@ class RefrescoDelPanelTestCase(TestCase):
         )
 
         self.assertEqual(respuesta.status_code, 401, respuesta.content)
+
+
+@override_settings(ALLOWED_HOSTS=_ALLOWED_HOSTS_PRUEBA)
+class ActividadDelGimnasioTestCase(TestCase):
+    """La columna de actividad del listado de gimnasios.
+
+    Medía ``Max(ventas.fecha_hora)``, es decir SOLO los cobros por caja. Un
+    gimnasio que registra entradas a diario, da de alta clientes y asigna
+    membresías directas (``venta = NULL``) no pasa ninguna venta por el POS,
+    así que la columna se quedaba clavada en una fecha vieja que no cambiaba
+    nunca. Parecía una pantalla rota; en realidad medía lo que no era.
+
+    Ahora mide la última vez que alguien de ese gimnasio inició sesión.
+    """
+
+    databases = {'default', 'ddl'}
+
+    @classmethod
+    def setUpTestData(cls):
+        cache.clear()
+        cls.cuenta = _crear_cuenta_panel('actividad.panel@proveedor.example.com')
+        cls.tenant, cls.usuario = _crear_gimnasio('act-gim', 'ACT')
+
+    def _token_panel(self):
+        respuesta = self.client.post(
+            '/api/plataforma/login/',
+            data={'correo': self.cuenta.correo, 'password': PASSWORD_PANEL},
+            content_type='application/json',
+        )
+        return respuesta.json()['access']
+
+    def _fila(self):
+        """La fila de este gimnasio tal como la devuelve el listado."""
+        respuesta = self.client.get(
+            '/api/plataforma/tenants/',
+            HTTP_AUTHORIZATION=f'Bearer {self._token_panel()}',
+            HTTP_HOST='testserver',
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        filas = respuesta.json()['results']
+        return next(f for f in filas if f['subdominio'] == 'act-gim')
+
+    def test_un_gimnasio_donde_nadie_ha_entrado_no_tiene_ultima_conexion(self):
+        self.assertIsNone(self._fila()['ultima_conexion'])
+
+    def test_entrar_actualiza_la_ultima_conexion(self):
+        """El caso que el panel no contaba: alguien usa el gimnasio, y eso
+        tiene que verse sin que medie ninguna venta."""
+        respuesta = self.client.post(
+            '/api/auth/login/',
+            data={'correo': self.usuario.correo, 'password': 'clave-de-gimnasio-123'},
+            content_type='application/json',
+            HTTP_HOST='act-gim.testserver',
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+        fila = self._fila()
+        self.assertIsNotNone(
+            fila['ultima_conexion'],
+            'entrar al gimnasio tiene que reflejarse en el panel del proveedor',
+        )
+        # Y sigue sin haber ninguna venta: es justo la situación que antes
+        # dejaba la columna en blanco para siempre.
+        self.assertIsNone(fila['ultima_venta'])
+
+    def test_la_ultima_venta_se_mantiene_como_dato_aparte(self):
+        """No se sustituye un dato por otro: la ficha sigue enseñando cuándo
+        se cobró por última vez, que es una pregunta distinta y también útil."""
+        self.assertIn('ultima_venta', self._fila())

@@ -52,6 +52,10 @@ class TenantListaSerializer(serializers.ModelSerializer, _ResumenMixin):
     clientes = serializers.SerializerMethodField()
     membresias_activas = serializers.SerializerMethodField()
     ultima_venta = serializers.SerializerMethodField()
+    #: Última vez que alguien de este gimnasio inició sesión. Es la señal de
+    #: actividad del panel; `ultima_venta` responde una pregunta distinta
+    #: (cuándo se cobró por última vez) y se queda para la ficha.
+    ultima_conexion = serializers.SerializerMethodField()
 
     #: Días que le quedan de acceso. ``None`` = sin límite; negativo = vencido.
     #:
@@ -73,6 +77,7 @@ class TenantListaSerializer(serializers.ModelSerializer, _ResumenMixin):
             'uuid_publico', 'nombre_comercial', 'subdominio', 'estado', 'ciudad',
             'responsable', 'correo', 'fecha_alta',
             'sedes', 'usuarios', 'clientes', 'membresias_activas', 'ultima_venta',
+            'ultima_conexion',
             'acceso_hasta', 'dias_de_acceso',
         )
         read_only_fields = fields
@@ -97,6 +102,9 @@ class TenantListaSerializer(serializers.ModelSerializer, _ResumenMixin):
 
     def get_ultima_venta(self, obj):
         return self._resumen(obj, 'ultima_venta')
+
+    def get_ultima_conexion(self, obj):
+        return self._resumen(obj, 'ultima_conexion')
 
 
 class SuscripcionResumenSerializer(serializers.ModelSerializer):

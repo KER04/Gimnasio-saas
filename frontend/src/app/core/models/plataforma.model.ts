@@ -46,6 +46,10 @@ export interface TenantResumen {
   clientes: number | null;
   membresias_activas: number | null;
   ultima_venta: string | null;
+  /** Última vez que alguien de este gimnasio inició sesión. `null` = nunca.
+   * Es la señal de actividad: `ultima_venta` solo mide cobros por caja, y un
+   * gimnasio puede estar trabajando a diario sin pasar ninguno. */
+  ultima_conexion: string | null;
   /** Hasta cuándo puede entrar. `null` = sin límite, no "sin acceso". */
   acceso_hasta: string | null;
   /** Días que le quedan. `null` si no tiene límite; negativo si ya venció.

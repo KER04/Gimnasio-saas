@@ -217,6 +217,10 @@
             <dd class="text-on-surface text-right">{{ g.minutos_antipassback }} min</dd>
           </div>
           <div class="flex justify-between gap-4">
+            <dt class="text-on-surface-variant">Última conexión</dt>
+            <dd class="text-on-surface text-right">{{ instante(g.ultima_conexion) }}</dd>
+          </div>
+          <div class="flex justify-between gap-4">
             <dt class="text-on-surface-variant">Última venta</dt>
             <dd class="text-on-surface text-right">{{ instante(g.ultima_venta) }}</dd>
           </div>

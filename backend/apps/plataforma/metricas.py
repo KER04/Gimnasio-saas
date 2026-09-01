@@ -52,6 +52,22 @@ def _contar(tenant):
                 fecha_fin__gte=_hoy(),
             ).exclude(estado=Membresia.EstadoMembresia.CANCELADA).count(),
             'ultima_venta': Venta.objects.aggregate(ultima=Max('fecha_hora'))['ultima'],
+            # Cuándo entró alguien de este gimnasio por última vez.
+            #
+            # Es la señal de "¿esto se está usando?", y hasta ahora esa
+            # pregunta la respondía `ultima_venta`, que mide otra cosa: solo
+            # las ventas por caja. Un gimnasio puede registrar entradas a
+            # diario, dar de alta clientes y asignar membresías directas
+            # (`venta = NULL`) sin cobrar una sola vez por el POS, y la
+            # columna se quedaba clavada en una fecha vieja que no cambiaba.
+            # Parecía rota; medía lo que no era.
+            #
+            # `last_login` es la columna `usuarios.ultimo_acceso`, y la
+            # escribe cada login de la API (`UPDATE_LAST_LOGIN` en
+            # SIMPLE_JWT). No se filtra por usuarios activos: que alguien a
+            # quien luego se dio de baja entrara ayer sigue diciendo que el
+            # gimnasio estaba vivo ayer.
+            'ultima_conexion': Usuario.objects.aggregate(ultima=Max('last_login'))['ultima'],
         }
 
 

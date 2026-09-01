@@ -236,7 +236,7 @@ export class PlataformaGimnasios {
    * interesa de un vistazo es si el gimnasio sigue vivo, no la fecha exacta. */
   protected actividad(instante: string | null): string {
     if (instante === null) {
-      return 'Sin ventas';
+      return 'Nunca entró';
     }
     const fecha = new Date(instante);
     if (Number.isNaN(fecha.getTime())) {

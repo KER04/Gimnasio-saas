@@ -107,7 +107,7 @@
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Usuarios</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Clientes</th>
               <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Activas</th>
-              <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Actividad</th>
+              <th class="px-4 py-3 text-label-sm uppercase tracking-wider text-on-surface-variant">Última conexión</th>
             </tr>
           </thead>
           <tbody>
@@ -151,7 +151,7 @@
                 <td class="px-4 py-3 text-right text-on-surface-variant">{{ numero(g.usuarios) }}</td>
                 <td class="px-4 py-3 text-right text-on-surface">{{ numero(g.clientes) }}</td>
                 <td class="px-4 py-3 text-right text-on-surface-variant">{{ numero(g.membresias_activas) }}</td>
-                <td class="px-4 py-3 text-on-surface-variant">{{ actividad(g.ultima_venta) }}</td>
+                <td class="px-4 py-3 text-on-surface-variant">{{ actividad(g.ultima_conexion) }}</td>
               </tr>
             }
           </tbody>
@@ -207,7 +207,7 @@
                 <p class="text-[11px] text-on-surface-variant">Activas</p>
               </div>
             </div>
-            <p class="text-xs text-on-surface-variant">Última venta: {{ actividad(g.ultima_venta) }}</p>
+            <p class="text-xs text-on-surface-variant">Última conexión: {{ actividad(g.ultima_conexion) }}</p>
           </div>
         }
       </div>
