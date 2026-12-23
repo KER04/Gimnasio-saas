@@ -68,7 +68,7 @@
           </span>
         </a>
 
-        <a routerLink="/membresias"
+        <a routerLink="/membresias/por-vencer"
            class="card-base p-5 transition-colors hover:bg-surface-container-low
                   flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -104,7 +104,7 @@
                 <h2 class="text-sm font-semibold text-on-surface">Membresías por vencer</h2>
               </div>
               @if (porVencer().length > 0) {
-                <a routerLink="/membresias"
+                <a routerLink="/membresias/por-vencer"
                    class="shrink-0 text-xs font-medium text-primary hover:underline">Ver todas</a>
               }
             </div>
@@ -141,7 +141,7 @@
                 }
               </ul>
               @if (porVencerRestantes() > 0) {
-                <a routerLink="/membresias"
+                <a routerLink="/membresias/por-vencer"
                    class="block px-4 pb-3 pt-1 text-center text-xs
                           font-medium text-primary transition-colors hover:bg-surface-container-low">
                   Ver {{ porVencerRestantes() }} más

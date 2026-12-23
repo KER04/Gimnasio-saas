@@ -172,8 +172,10 @@ class MembresiaViewSet(
     def por_vencer(self, request):
         """``GET /api/membresias/por-vencer/`` (``reportes.ver``, A5): las
         que vencen en los próximos N días (N = ``dias_aviso_vencimiento`` del
-        tenant, ya aplicado por ``v_membresias_estado``) más las ya vencidas,
-        ordenadas por ``fecha_fin``. Sin paginar: es un tablero de alertas,
+        tenant, ya aplicado por ``v_membresias_estado``) más las ya vencidas.
+        Orden: las más cercanas a hoy primero (vence hoy, vencidas hace poco,
+        vencen mañana...); quien lleva meses sin renovar queda al final, porque
+        ya no es una venta probable. Sin paginar: es un tablero de alertas,
         no un listado general (mismo criterio que ``/clientes/{id}/deuda/``).
         """
         vistas = list(
@@ -183,8 +185,10 @@ class MembresiaViewSet(
                     VistaMembresiaEstado.EstadoCalculado.VENCE_HOY,
                     VistaMembresiaEstado.EstadoCalculado.POR_VENCER,
                 ],
-            ).order_by('fecha_fin')
+            )
         )
+        # Cercanía a hoy; a igual distancia, primero la ya vencida.
+        vistas.sort(key=lambda v: (abs(v.dias_restantes), v.dias_restantes > 0, v.fecha_fin))
         membresias_por_id = {
             m.id: m
             for m in Membresia.objects.select_related('cliente', 'plan')

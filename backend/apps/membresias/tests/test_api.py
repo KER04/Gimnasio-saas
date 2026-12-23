@@ -353,6 +353,26 @@ class PorVencerTestCase(TestCase):
         ids = self._ids_por_vencer(self.datos['usuario_admin'], 'memb-porvencer')
         self.assertEqual(ids, {self.m_2_dias.id, self.m_vencida.id})
 
+    def test_orden_por_cercania_a_hoy(self):
+        # Vencida hace 1 día (m_vencida) y a 2 días (m_2_dias): la que está
+        # más cerca de hoy va primero, y quien lleva meses vencido al final.
+        datos = self.datos
+        hoy = datetime.date.today()
+        with tenant_context(datos['tenant'].id):
+            antigua = Membresia.objects.create(
+                tenant=datos['tenant'], cliente=datos['cliente'],
+                plan=datos['plan_mensual'], sede=datos['sede'],
+                vendedor=datos['usuario_admin'], precio_pagado=datos['plan_mensual'].precio,
+                fecha_inicio=hoy - datetime.timedelta(days=150),
+                fecha_fin=hoy - datetime.timedelta(days=116),
+            )
+        respuesta = self.client.get(
+            '/api/membresias/por-vencer/',
+            **_auth_headers(datos['usuario_admin'], 'memb-porvencer'),
+        )
+        ids = [fila['id'] for fila in respuesta.json()]
+        self.assertEqual(ids, [self.m_vencida.id, self.m_2_dias.id, antigua.id])
+
     def test_con_mas_dias_de_aviso_aparecen_mas(self):
         datos = self.datos
         with tenant_context(datos['tenant'].id):

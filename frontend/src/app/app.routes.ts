@@ -117,6 +117,11 @@ export const routes: Routes = [
           import('./features/asistencia/check-in/check-in').then((m) => m.AsistenciaCheckIn),
       },
       {
+        path: 'membresias/por-vencer',
+        loadComponent: () =>
+          import('./features/membresias/por-vencer/por-vencer').then((m) => m.MembresiasPorVencer),
+      },
+      {
         path: 'membresias',
         loadComponent: () =>
           import('./features/membresias/planes/planes').then((m) => m.PlanesListado),
