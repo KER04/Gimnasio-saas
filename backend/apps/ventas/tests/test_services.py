@@ -11,15 +11,24 @@ patrón rápido de ``TestCase`` alcanza.
 """
 import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.test import TestCase
+from django.utils import timezone
 
+from apps.auditoria.models import Auditoria
 from apps.core.tenant import tenant_context
 from apps.inventario.models import MovimientoInventario, StockSede
 from apps.membresias.models import Membresia
 from apps.organizacion.models import SecuenciaComprobante
 from apps.ventas.models import DetalleVenta, Pago, Venta
-from apps.ventas.services import VentaError, anular_venta, registrar_abono, registrar_venta
+from apps.ventas.services import (
+    DIAS_MAXIMOS_VENTA_RETROACTIVA,
+    VentaError,
+    anular_venta,
+    registrar_abono,
+    registrar_venta,
+)
 
 from .factories import crear_escenario_pos
 
@@ -393,6 +402,92 @@ class AbonosTestCase(TestCase):
                     venta=venta, usuario=datos['usuario_admin'],
                     monto=Decimal('1000'), forma_pago=Pago.FormaPago.EFECTIVO,
                 )
+
+
+class VentaConFechaAnteriorTestCase(TestCase):
+    """Una membresía que el cliente pagó hace unos días y se carga hoy cuenta
+    como ingreso de ESA fecha, no de hoy (reportes y corte leen
+    ``fecha_hora`` de la venta y del pago)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.datos = crear_escenario_pos('svc-retro', 'RT')
+
+    @staticmethod
+    def _hoy():
+        # Zona del gimnasio (el escenario usa la de por defecto).
+        return timezone.now().astimezone(ZoneInfo('America/Bogota')).date()
+
+    def _vender_plan(self, fecha_inicio):
+        datos = self.datos
+        return registrar_venta(
+            tenant=datos['tenant'], sede=datos['sede'], usuario=datos['usuario_admin'],
+            items=[_item_plan(datos['plan_mensual'])], cliente=datos['cliente'],
+            monto_pago_inicial=datos['plan_mensual'].precio, forma_pago=Pago.FormaPago.EFECTIVO,
+            fecha_inicio_membresia=fecha_inicio,
+        )
+
+    def _fecha_local(self, instante):
+        return instante.astimezone(ZoneInfo('America/Bogota')).date()
+
+    def test_fecha_anterior_mueve_venta_y_pago_a_ese_dia(self):
+        hace_3 = self._hoy() - datetime.timedelta(days=3)
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(hace_3)
+            pago = venta.pagos.get()
+
+            self.assertEqual(self._fecha_local(venta.fecha_hora), hace_3)
+            self.assertEqual(self._fecha_local(pago.fecha_hora), hace_3)
+            # La membresía sigue empezando en la fecha indicada.
+            self.assertEqual(Membresia.objects.get(venta=venta).fecha_inicio, hace_3)
+
+    def test_deja_constancia_en_auditoria_de_cuando_se_registro_de_verdad(self):
+        hace_3 = self._hoy() - datetime.timedelta(days=3)
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(hace_3)
+            traza = Auditoria.objects.get(entidad='ventas', entidad_id=venta.id)
+            self.assertTrue(traza.valor_nuevo['venta_con_fecha_anterior'])
+            self.assertEqual(traza.valor_nuevo['fecha_inicio_membresia'], str(hace_3))
+            # La auditoría lleva el instante real: hoy, no hace 3 días.
+            self.assertEqual(self._fecha_local(traza.fecha_hora), self._hoy())
+
+    def test_fecha_de_hoy_no_cambia_nada(self):
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(self._hoy())
+            self.assertEqual(self._fecha_local(venta.fecha_hora), self._hoy())
+            self.assertFalse(Auditoria.objects.filter(entidad='ventas', entidad_id=venta.id).exists())
+
+    def test_fecha_futura_no_adelanta_el_ingreso(self):
+        """Pagó hoy aunque la membresía empiece la semana que viene."""
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(self._hoy() + datetime.timedelta(days=7))
+            self.assertEqual(self._fecha_local(venta.fecha_hora), self._hoy())
+
+    def test_pasado_el_limite_el_ingreso_cuenta_hoy(self):
+        """Un cliente antiguo se puede dar de alta (no se rechaza), pero no
+        mueve ingresos a un periodo ya revisado."""
+        lejos = self._hoy() - datetime.timedelta(days=DIAS_MAXIMOS_VENTA_RETROACTIVA + 1)
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(lejos)
+            self.assertEqual(self._fecha_local(venta.fecha_hora), self._hoy())
+            self.assertEqual(Membresia.objects.get(venta=venta).fecha_inicio, lejos)
+
+    def test_en_el_limite_exacto_si_se_mueve(self):
+        limite = self._hoy() - datetime.timedelta(days=DIAS_MAXIMOS_VENTA_RETROACTIVA)
+        with tenant_context(self.datos['tenant'].id):
+            venta = self._vender_plan(limite)
+            self.assertEqual(self._fecha_local(venta.fecha_hora), limite)
+
+    def test_venta_de_solo_productos_ignora_la_fecha(self):
+        datos = self.datos
+        with tenant_context(datos['tenant'].id):
+            venta = registrar_venta(
+                tenant=datos['tenant'], sede=datos['sede'], usuario=datos['usuario_admin'],
+                items=[_item_producto(datos['producto'], Decimal('1'))],
+                monto_pago_inicial=datos['producto'].precio_venta, forma_pago=Pago.FormaPago.EFECTIVO,
+                fecha_inicio_membresia=self._hoy() - datetime.timedelta(days=3),
+            )
+            self.assertEqual(self._fecha_local(venta.fecha_hora), self._hoy())
 
 
 class CajaRealTestCase(TestCase):

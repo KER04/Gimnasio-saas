@@ -23,8 +23,11 @@ Cualquier error de base de datos que se escape (constraint violado, o el
 aquí mismo a ``VentaError`` con un mensaje limpio, para que la vista nunca
 tenga que lidiar con excepciones de psycopg/Django directamente.
 """
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import DatabaseError, connections, transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -168,6 +171,44 @@ def _derivar_categoria_ingreso_plan(plan, tenant, using='default'):
 
 
 # ---------------------------------------------------------------------------
+# Ventas con fecha anterior a hoy
+# ---------------------------------------------------------------------------
+
+#: Hasta cuántos días atrás se acepta que una venta de membresía cuente como
+#: ingreso de la fecha de inicio indicada. Más allá, la venta se registra con
+#: la fecha de hoy (como siempre): sirve para dar de alta a un cliente cuya
+#: membresía empezó hace meses sin mover ingresos a un periodo ya revisado.
+DIAS_MAXIMOS_VENTA_RETROACTIVA = 30
+
+
+def _instante_de_venta_retroactiva(tenant, fecha_inicio_membresia):
+    """Instante con el que se registra una venta cuya membresía empezó en el
+    pasado, o ``None`` si la venta debe llevar la fecha de hoy.
+
+    ``Venta.fecha_hora`` y ``Pago.fecha_hora`` son las que leen los reportes
+    de ingresos y el corte diario. Si siempre fueran "ahora", un cliente que
+    pagó hace 3 días y se registra hoy contaría como ingreso de hoy.
+
+    - Fecha de hoy o futura: ``None``. Pagó hoy aunque empiece el lunes.
+    - Más de ``DIAS_MAXIMOS_VENTA_RETROACTIVA`` días atrás: ``None``.
+    - Si no: esa fecha, a la hora actual del reloj, en la zona horaria del
+      GIMNASIO (la misma con la que se agrupa el corte diario), no la del
+      servidor.
+    """
+    zona = getattr(tenant, 'zona_horaria', None)
+    if not isinstance(zona, str) or not zona:
+        # Un tenant recién creado en el mismo proceso trae aquí la
+        # expresión del `db_default`, no el texto.
+        zona = settings.TIME_ZONE
+    zona = ZoneInfo(zona)
+    ahora = timezone.now().astimezone(zona)
+    dias_atras = (ahora.date() - fecha_inicio_membresia).days
+    if dias_atras <= 0 or dias_atras > DIAS_MAXIMOS_VENTA_RETROACTIVA:
+        return None
+    return datetime.combine(fecha_inicio_membresia, ahora.time(), tzinfo=zona)
+
+
+# ---------------------------------------------------------------------------
 # C1. registrar_venta
 # ---------------------------------------------------------------------------
 
@@ -204,6 +245,11 @@ def registrar_venta(
         membresías nuevas (por defecto, hoy). Una renovación anticipada
         (RF-16) IGNORA este valor como punto de partida real y encadena
         desde la ``fecha_fin`` de la membresía vigente, no desde aquí.
+        Si la venta incluye una membresía y esta fecha es anterior a hoy
+        (hasta ``DIAS_MAXIMOS_VENTA_RETROACTIVA`` días), la venta y su pago
+        inicial se registran con ESA fecha, para que el ingreso cuente el día
+        en que el cliente pagó y no el día en que se cargó al sistema. Queda
+        constancia en auditoría de cuándo se registró de verdad.
     :raises VentaError: ante cualquier violación de una regla de negocio,
         con mensaje en español listo para mostrar.
     :return: la ``Venta`` creada, con sus ``detalles``/``pagos`` ya en base.
@@ -213,6 +259,7 @@ def registrar_venta(
 
     descuento = descuento if descuento is not None else Decimal('0')
     monto_pago_inicial = monto_pago_inicial if monto_pago_inicial is not None else Decimal('0')
+    fecha_inicio_indicada = fecha_inicio_membresia
     fecha_inicio_membresia = fecha_inicio_membresia or timezone.localdate()
 
     if descuento > 0 and not (motivo_descuento and motivo_descuento.strip()):
@@ -314,6 +361,14 @@ def registrar_venta(
             'cliente identificado: no se puede fiar a un desconocido.'
         )
 
+    # Solo cuando hay una membresía con vigencia: una venta de productos no
+    # tiene "fecha de inicio" que la desplace. Sin esto, la fecha se deja a la
+    # base (`clock_timestamp()`), que es lo normal.
+    fecha_hora_retroactiva = None
+    if requiere_cliente_por_membresia and fecha_inicio_indicada:
+        fecha_hora_retroactiva = _instante_de_venta_retroactiva(tenant, fecha_inicio_indicada)
+    fechas = {'fecha_hora': fecha_hora_retroactiva} if fecha_hora_retroactiva else {}
+
     try:
         with transaction.atomic(using=using):
             consecutivo = _siguiente_consecutivo(sede.id, using=using)
@@ -329,6 +384,7 @@ def registrar_venta(
                 total=total,
                 motivo_descuento=motivo_descuento if descuento > 0 else None,
                 estado=estado,
+                **fechas,
             )
 
             for linea in lineas:
@@ -368,6 +424,27 @@ def registrar_venta(
                     monto=monto_pago_inicial,
                     forma_pago=forma_pago,
                     es_pago_inicial=True,
+                    **fechas,
+                )
+
+            if fecha_hora_retroactiva:
+                # La fecha de la venta ya no dice cuándo se cargó al sistema:
+                # `auditoria.fecha_hora` sí (la pone la base, ahora mismo).
+                _registrar_auditoria(
+                    tenant_id=tenant.id,
+                    usuario_id=usuario.id,
+                    sede_id=sede.id,
+                    entidad='ventas',
+                    entidad_id=venta.id,
+                    accion=Auditoria.AccionAuditoria.CREAR,
+                    valor_anterior=None,
+                    valor_nuevo={
+                        'venta_con_fecha_anterior': True,
+                        'fecha_asignada': fecha_hora_retroactiva.isoformat(),
+                        'fecha_inicio_membresia': str(fecha_inicio_indicada),
+                        'consecutivo': consecutivo,
+                    },
+                    using=using,
                 )
 
             if descuento > 0:
