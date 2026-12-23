@@ -47,13 +47,11 @@
       }
     </select>
 
-    @if (puedeGestionar()) {
-      <select class="field-input sm:w-52" [formControl]="eliminados" aria-label="Mostrar clientes eliminados">
-        @for (opcion of opcionesEliminados; track opcion.valor) {
-          <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
-        }
-      </select>
-    }
+    <select class="field-input sm:w-56" [formControl]="eliminados" aria-label="Mostrar clientes activos o desactivados">
+      @for (opcion of opcionesEliminados; track opcion.valor) {
+        <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
+      }
+    </select>
   </div>
 
   @if (error()) {
@@ -107,7 +105,7 @@
                         {{ cliente.nombre }}
                       </p>
                       @if (cliente.eliminado_en) {
-                        <p class="text-xs text-on-surface-variant">Eliminado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
+                        <p class="text-xs text-on-surface-variant">Desactivado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
                       } @else {
                         <p class="text-xs text-on-surface-variant">{{ cliente.telefono ?? '—' }}</p>
                       }
@@ -118,7 +116,7 @@
                 <td class="px-4 py-3">
                   @if (cliente.eliminado_en) {
                     <span class="inline-block rounded-full bg-surface-container-highest px-2 py-0.5 text-xs text-on-surface-variant">
-                      Eliminado
+                      Desactivado
                     </span>
                   } @else {
                     <span [class]="claseEstado(cliente.membresia_vigente?.estado_calculado)">
@@ -151,8 +149,8 @@
                         <button
                           type="button"
                           class="btn-icon text-primary"
-                          title="Restaurar"
-                          aria-label="Restaurar cliente"
+                          title="Reactivar"
+                          aria-label="Reactivar cliente"
                           [disabled]="restaurandoId() === cliente.id"
                           (click)="restaurar(cliente, $event)"
                         >
@@ -171,8 +169,8 @@
                         <button
                           type="button"
                           class="btn-icon"
-                          title="Eliminar"
-                          aria-label="Eliminar cliente"
+                          title="Desactivar"
+                          aria-label="Desactivar cliente"
                           [disabled]="eliminandoId() === cliente.id"
                           (click)="eliminar(cliente, $event)"
                         >
@@ -204,7 +202,7 @@
                   {{ cliente.nombre }}
                 </p>
                 @if (cliente.eliminado_en) {
-                  <p class="text-xs text-on-surface-variant">Eliminado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
+                  <p class="text-xs text-on-surface-variant">Desactivado el {{ fechaEliminacion(cliente.eliminado_en) }}</p>
                 } @else {
                   <p class="text-xs text-on-surface-variant">{{ cliente.telefono ?? '—' }}</p>
                 }
@@ -212,7 +210,7 @@
               </div>
               @if (cliente.eliminado_en) {
                 <span class="shrink-0 rounded-full bg-surface-container-highest px-2 py-0.5 text-[11px] text-on-surface-variant">
-                  Eliminado
+                  Desactivado
                 </span>
               } @else {
                 <span [class]="claseEstado(cliente.membresia_vigente?.estado_calculado)" class="shrink-0">
@@ -244,7 +242,7 @@
                     <button
                       type="button"
                       class="btn-icon text-primary"
-                      aria-label="Restaurar cliente"
+                      aria-label="Reactivar cliente"
                       [disabled]="restaurandoId() === cliente.id"
                       (click)="restaurar(cliente, $event)"
                     >
@@ -262,7 +260,7 @@
                     <button
                       type="button"
                       class="btn-icon"
-                      aria-label="Eliminar cliente"
+                      aria-label="Desactivar cliente"
                       [disabled]="eliminandoId() === cliente.id"
                       (click)="eliminar(cliente, $event)"
                     >

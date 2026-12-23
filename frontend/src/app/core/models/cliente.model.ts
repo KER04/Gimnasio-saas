@@ -56,11 +56,14 @@ export interface MembresiaVigenteResumen {
  */
 export type FiltroEliminados = 'excluir' | 'incluir' | 'solo';
 
-/** Opciones del selector, en el orden en que se ofrecen. */
+/** Opciones del selector, en el orden en que se ofrecen. La primera ("Todos")
+ * es la de partida: un cliente desactivado tiene que seguir apareciendo en el
+ * listado y en la búsqueda, o el administrador no lo ve, cree que no existe y
+ * lo vuelve a crear duplicado. */
 export const OPCIONES_ELIMINADOS: { valor: FiltroEliminados; etiqueta: string }[] = [
+  { valor: 'incluir', etiqueta: 'Activos y desactivados' },
   { valor: 'excluir', etiqueta: 'Solo activos' },
-  { valor: 'incluir', etiqueta: 'Activos y eliminados' },
-  { valor: 'solo', etiqueta: 'Solo eliminados' },
+  { valor: 'solo', etiqueta: 'Solo desactivados' },
 ];
 
 /** Fila mínima del listado (`ClienteResumenSerializer`, `GET /api/clientes/`). */

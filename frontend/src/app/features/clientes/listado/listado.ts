@@ -57,11 +57,15 @@ export class ClientesListado {
   protected readonly estado = new FormControl<EstadoFiltroCliente | ''>('', { nonNullable: true });
   protected readonly plan = new FormControl<number | ''>('', { nonNullable: true });
 
-  /** Un filtro más, no una pantalla aparte: los eliminados salen en la misma
-   * lista. El borrado es lógico (la ficha y su histórico siguen en la base de
-   * datos), así que sin esto un clic de más en "Eliminar" era irreversible
-   * salvo tocando la base a mano. */
-  protected readonly eliminados = new FormControl<FiltroEliminados>('excluir', { nonNullable: true });
+  /** Un filtro más, no una pantalla aparte: los clientes desactivados salen en
+   * la misma lista. El borrado es lógico (la ficha y su histórico siguen en la
+   * base de datos), así que un clic de más en "Desactivar" se deshace con
+   * "Reactivar".
+   *
+   * Parte de 'incluir' (todos) A PROPÓSITO: si el listado y la búsqueda
+   * ocultaran a los desactivados, el cliente parecería no existir y se
+   * acabaría dando de alta por segunda vez. */
+  protected readonly eliminados = new FormControl<FiltroEliminados>('incluir', { nonNullable: true });
   protected readonly opcionesEliminados = OPCIONES_ELIMINADOS;
 
   protected readonly clientes = signal<ClienteResumen[]>([]);
@@ -94,7 +98,7 @@ export class ClientesListado {
       this.busqueda.value.trim().length > 0
       || this.estado.value !== ''
       || this.plan.value !== ''
-      || this.eliminados.value !== 'excluir'
+      || this.eliminados.value !== 'incluir'
     );
   }
 
@@ -223,9 +227,9 @@ export class ClientesListado {
       return;
     }
     const confirmado = await this.dialogo.confirmar({
-      titulo: `¿Eliminar a "${cliente.nombre}"?`,
-      mensaje: 'Su histórico de compras se conserva.',
-      confirmar: 'Eliminar',
+      titulo: `¿Desactivar a "${cliente.nombre}"?`,
+      mensaje: 'Su histórico de compras se conserva y podrás reactivarlo cuando quieras.',
+      confirmar: 'Desactivar',
       peligro: true,
     });
     if (!confirmado) {
@@ -244,8 +248,8 @@ export class ClientesListado {
     });
   }
 
-  /** Devuelve un cliente eliminado a la circulación. Sin confirmación:
-   * restaurar no destruye nada y se deshace volviendo a eliminar. */
+  /** Reactiva a un cliente desactivado. Sin confirmación: no destruye nada y
+   * se deshace volviendo a desactivar. */
   protected restaurar(cliente: ClienteResumen, evento: Event): void {
     evento.stopPropagation();
     if (this.restaurandoId() !== null) {

@@ -67,12 +67,19 @@
                     aria-hidden="true"
                   >{{ inicialesDe(cliente.nombre) }}</span>
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-medium text-on-surface">{{ cliente.nombre }}</span>
+                    <span
+                      class="block truncate text-sm font-medium"
+                      [class]="cliente.eliminado_en ? 'text-on-surface-variant line-through' : 'text-on-surface'"
+                    >{{ cliente.nombre }}</span>
                     <span class="block truncate font-mono text-xs text-on-surface-variant">{{ cliente.cedula }}</span>
                   </span>
-                  <span [class]="claseAviso(cliente.membresia_vigente?.estado_calculado ?? 'cancelada')">
-                    {{ cliente.membresia_vigente?.plan_nombre ?? 'Sin membresía' }}
-                  </span>
+                  @if (cliente.eliminado_en) {
+                    <span class="badge-neutral">Desactivado</span>
+                  } @else {
+                    <span [class]="claseAviso(cliente.membresia_vigente?.estado_calculado ?? 'cancelada')">
+                      {{ cliente.membresia_vigente?.plan_nombre ?? 'Sin membresía' }}
+                    </span>
+                  }
                 </button>
               </li>
             }

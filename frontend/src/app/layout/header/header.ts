@@ -91,7 +91,10 @@ export class Header {
               return of<ClienteResumen[]>([]);
             }
             this.buscando.set(true);
-            return this.clientesService.listar(limpio).pipe(
+            // 'incluir': un cliente desactivado también tiene que aparecer
+            // (marcado como tal). Si no, parece que no existe y se da de
+            // alta por segunda vez.
+            return this.clientesService.listar(limpio, undefined, undefined, undefined, 'incluir').pipe(
               map((respuesta) => respuesta.results.slice(0, MAX_SUGERENCIAS)),
               // Un fallo de red no puede romper el header: se apaga la lista
               // y el usuario siempre puede pulsar Enter para la búsqueda
@@ -182,6 +185,14 @@ export class Header {
    * espera de una sugerencia: el listado filtrado ya lo da Enter. */
   protected irASugerencia(cliente: ClienteResumen): void {
     this.limpiarBuscador();
+    // La ficha de un cliente desactivado responde 404 a propósito (primero se
+    // reactiva). Se le lleva al listado filtrado, donde está el botón.
+    if (cliente.eliminado_en) {
+      this.router.navigate(['/clientes'], {
+        queryParams: { buscar: cliente.cedula ?? cliente.nombre },
+      });
+      return;
+    }
     this.router.navigate(['/clientes', cliente.id]);
   }
 
