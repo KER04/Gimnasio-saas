@@ -272,7 +272,31 @@
 
         @if (membresiaEditando() === m.id) {
         <form class="w-full rounded-[10px] bg-surface-container-low p-3 flex flex-col gap-3" [formGroup]="formEditar"
-          (ngSubmit)="guardarFecha()" novalidate>
+          (ngSubmit)="guardarEdicion(m)" novalidate>
+          <div>
+            <label [attr.for]="'editar_plan_' + m.id" class="block text-sm font-medium text-on-surface mb-1">
+              Plan
+            </label>
+            <select [attr.id]="'editar_plan_' + m.id" class="field-input" formControlName="plan_id"
+              (change)="alCambiarPlan(m)">
+              @for (p of planesParaEditar(m); track p.id) {
+              <option [ngValue]="p.id">{{ p.nombre }} — {{ dinero(p.precio) }}</option>
+              }
+            </select>
+          </div>
+          @if (totalNuevo() !== null) {
+          <div>
+            <label [attr.for]="'editar_pagado_' + m.id" class="block text-sm font-medium text-on-surface mb-1">
+              Total que ha pagado (COP)
+            </label>
+            <input [attr.id]="'editar_pagado_' + m.id" type="text" inputmode="decimal" autocomplete="off"
+              class="field-input" formControlName="monto_pagado" />
+            <p class="mt-1 text-xs text-on-surface-variant">
+              La venta pasa de {{ dinero('' + ventaEditando()!.total) }} a {{ dinero('' + totalNuevo()) }}.
+              Si paga menos que el total, la diferencia queda como deuda.
+            </p>
+          </div>
+          }
           <div>
             <label [attr.for]="'editar_fecha_' + m.id" class="block text-sm font-medium text-on-surface mb-1">
               Fecha de inicio
@@ -290,7 +314,7 @@
             <button type="button" class="btn-outlined w-full sm:w-auto" (click)="cerrarPanelesDeMembresia()">
               Volver
             </button>
-            <button type="submit" class="btn-primary w-full sm:w-auto" [disabled]="procesandoMembresia()">
+            <button type="submit" class="btn-primary w-full sm:w-auto" [disabled]="procesandoMembresia() || ventaEditando() === undefined">
               {{ procesandoMembresia() ? 'Guardando…' : 'Guardar' }}
             </button>
           </div>

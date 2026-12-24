@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ClienteHuellas } from '../huellas/huellas';
 import { AuthService } from '../../../core/services/auth.service';
 import { ClientesService } from '../../../core/services/clientes.service';
-import { MembresiasService } from '../../../core/services/membresias.service';
+import { MembresiasService, VentaDeMembresia } from '../../../core/services/membresias.service';
 import { PlanesService } from '../../../core/services/planes.service';
 import { SedesService } from '../../../core/services/sedes.service';
 import {
@@ -208,7 +208,13 @@ export class ClientesFicha {
   protected readonly avisoMembresia = signal<string | null>(null);
   protected readonly formEditar = this.fb.nonNullable.group({
     fecha_inicio: this.fb.nonNullable.control('', [Validators.required]),
+    plan_id: this.fb.nonNullable.control(0),
+    monto_pagado: this.fb.nonNullable.control('', [precioValido]),
   });
+  /** La venta de la membresía que se edita; `undefined` mientras carga. */
+  protected readonly ventaEditando = signal<VentaDeMembresia | null | undefined>(undefined);
+  /** Total nuevo de la venta si se cambió de plan; `null` si no cambió. */
+  protected readonly totalNuevo = signal<number | null>(null);
 
   // --- Paginación de la lista de membresías (en memoria) ---
   private static readonly MEMBRESIAS_POR_PAGINA = 3;
@@ -358,11 +364,50 @@ export class ClientesFicha {
   protected abrirEditar(membresia: MembresiaResumen): void {
     this.cerrarVender();
     this.cerrarPanelesDeMembresia();
-    this.formEditar.reset({ fecha_inicio: membresia.fecha_inicio });
+    this.formEditar.reset({
+      fecha_inicio: membresia.fecha_inicio,
+      plan_id: membresia.plan_id,
+      monto_pagado: '',
+    });
+    this.totalNuevo.set(null);
+    this.ventaEditando.set(undefined);
     this.membresiaEditando.set(membresia.id);
+    this.membresiasService.ventaDe(membresia.id).subscribe({
+      next: ({ venta }) => {
+        this.ventaEditando.set(venta);
+        this.alCambiarPlan(membresia);
+      },
+      error: (error: unknown) => this.errorMembresiaAccion.set(this.mensajeDeError(error)),
+    });
   }
 
-  protected guardarFecha(): void {
+  /** Planes elegibles al editar: los vendibles más el que ya tiene, aunque
+   * esté dado de baja. */
+  protected planesParaEditar(membresia: MembresiaResumen) {
+    const vendibles = this.planesAsignables();
+    const actual = this.planes().find((p) => p.id === membresia.plan_id);
+    return actual && !vendibles.some((p) => p.id === actual.id) ? [actual, ...vendibles] : vendibles;
+  }
+
+  /** Propone lo pagado: quien pagó todo sigue al día; quien debía conserva lo
+   * que dio, sin pasar del total nuevo. */
+  protected alCambiarPlan(membresia: MembresiaResumen): void {
+    const venta = this.ventaEditando();
+    const planId = Number(this.formEditar.controls.plan_id.value);
+    const plan = this.planes().find((p) => p.id === planId);
+    if (!venta || !plan || planId === membresia.plan_id) {
+      this.totalNuevo.set(null);
+      this.formEditar.controls.monto_pagado.setValue('');
+      return;
+    }
+    const total = Number(venta.total) - Number(venta.precio_linea) + Number(plan.precio);
+    const pagado = Number(venta.pagado);
+    const propuesto = pagado >= Number(venta.total) ? total : Math.min(pagado, total);
+    this.totalNuevo.set(total);
+    this.formEditar.controls.monto_pagado.setValue(formatearMonto(String(propuesto)));
+  }
+
+  protected guardarEdicion(membresia: MembresiaResumen): void {
     const id = this.membresiaEditando();
     if (this.procesandoMembresia() || id === null) {
       return;
@@ -371,18 +416,34 @@ export class ClientesFicha {
     if (this.formEditar.invalid) {
       return;
     }
+    const valores = this.formEditar.getRawValue();
+    const planId = Number(valores.plan_id);
+    const datos: { fecha_inicio: string; plan_id?: number; monto_pagado?: string } = {
+      fecha_inicio: valores.fecha_inicio,
+    };
+    if (planId !== membresia.plan_id) {
+      datos.plan_id = planId;
+      if (this.totalNuevo() !== null) {
+        const monto = normalizarPrecio(valores.monto_pagado || '0');
+        if (monto === null) {
+          this.errorMembresiaAccion.set('Indica cuánto ha pagado (0 si no ha pagado).');
+          return;
+        }
+        datos.monto_pagado = monto;
+      }
+    }
 
     this.procesandoMembresia.set(true);
     this.errorMembresiaAccion.set(null);
 
-    this.membresiasService.corregirFecha(id, this.formEditar.getRawValue().fecha_inicio).subscribe({
+    this.membresiasService.editar(id, datos).subscribe({
       next: ({ fecha_ingreso }) => {
         this.procesandoMembresia.set(false);
         this.cerrarPanelesDeMembresia();
         this.avisoMembresia.set(
           fecha_ingreso
-            ? `Fecha guardada. El ingreso de esta venta cuenta el ${this.fechaCorta(fecha_ingreso)}.`
-            : 'Fecha guardada. Esta membresía no tiene venta, así que no cambia ningún ingreso.',
+            ? `Cambios guardados. El ingreso de esta venta cuenta el ${this.fechaCorta(fecha_ingreso)}.`
+            : 'Cambios guardados. Esta membresía no tiene venta, así que no cambia ningún ingreso.',
         );
         this.recargarTrasMovimientoDeDinero();
       },

@@ -272,5 +272,12 @@ class PlanAdminSerializer(serializers.ModelSerializer):
         )
 
 
-class CorregirFechaInputSerializer(serializers.Serializer):
+class EditarMembresiaInputSerializer(serializers.Serializer):
     fecha_inicio = serializers.DateField()
+    plan_id = serializers.IntegerField(required=False)
+    monto_pagado = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=0, required=False,
+    )
+    forma_pago = serializers.ChoiceField(
+        choices=['efectivo', 'transferencia', 'tarjeta'], required=False,
+    )

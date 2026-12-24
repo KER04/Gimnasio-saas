@@ -17,15 +17,15 @@ from apps.organizacion.models import Sede
 from .models import Membresia, Plan
 from .serializers import (
     AsignarMembresiaInputSerializer,
-    CancelarMembresiaInputSerializer, CorregirFechaInputSerializer,
+    CancelarMembresiaInputSerializer, EditarMembresiaInputSerializer,
     MembresiaPorVencerSerializer,
     MembresiaSerializer,
     PlanAdminSerializer,
     RenovarMembresiaInputSerializer,
 )
 from .services import (
-    MembresiaError, asignar_membresia, cancelar_membresia, corregir_fecha_inicio,
-    renovar_membresia,
+    MembresiaError, asignar_membresia, cancelar_membresia, editar_membresia,
+    renovar_membresia, resumen_venta_de_membresia,
 )
 
 
@@ -171,18 +171,31 @@ class MembresiaViewSet(
         salida = MembresiaSerializer(membresia, context=self.get_serializer_context())
         return Response(salida.data)
 
-    @action(detail=True, methods=['post'], url_path='corregir-fecha')
-    def corregir_fecha(self, request, pk=None):
-        """``POST /api/membresias/{id}/corregir-fecha/``: cambia la fecha de
-        inicio y lleva el ingreso de la venta a ese día."""
+    @action(detail=True, methods=['get', 'post'])
+    def editar(self, request, pk=None):
+        """``/api/membresias/{id}/editar/``. GET: las cifras de su venta.
+        POST: corrige fecha de inicio y/o plan, moviendo el ingreso."""
         membresia = self.get_object()
-        entrada = CorregirFechaInputSerializer(data=request.data)
+        if request.method == 'GET':
+            return Response({'venta': resumen_venta_de_membresia(membresia)})
+
+        entrada = EditarMembresiaInputSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+
+        plan = None
+        if datos.get('plan_id'):
+            plan = Plan.objects.filter(pk=datos['plan_id']).first()
+            if plan is None:
+                raise serializers.ValidationError({'plan_id': 'Plan no encontrado.'})
 
         try:
-            dia_ingreso = corregir_fecha_inicio(
+            dia_ingreso = editar_membresia(
                 membresia=membresia,
-                fecha_inicio=entrada.validated_data['fecha_inicio'],
+                fecha_inicio=datos['fecha_inicio'],
+                plan=plan,
+                monto_pagado=datos.get('monto_pagado'),
+                forma_pago=datos.get('forma_pago'),
                 usuario=request.user,
             )
         except MembresiaError as exc:
@@ -190,6 +203,7 @@ class MembresiaViewSet(
 
         return Response({
             'id': membresia.id,
+            'plan_id': membresia.plan_id,
             'fecha_inicio': membresia.fecha_inicio,
             'fecha_fin': membresia.fecha_fin,
             'fecha_ingreso': dia_ingreso,

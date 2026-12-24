@@ -21,6 +21,15 @@ import {
  * renovar/` y `.../cancelar/`); no se envuelven aquí hasta que haya pantalla
  * que los use.
  */
+/** Importes como cadenas decimales, tal como los manda el backend. */
+export interface VentaDeMembresia {
+  total: string | number;
+  pagado: string | number;
+  abonado: string | number;
+  precio_linea: string | number;
+  descuento: string | number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MembresiasService {
   private readonly http = inject(HttpClient);
@@ -42,14 +51,20 @@ export class MembresiasService {
     return this.http.post<MembresiaCreada>(`${this.base}/${id}/renovar/`, datos);
   }
 
+  /** Cifras de la venta de una membresía (`null` si no tiene). */
+  ventaDe(id: number): Observable<{ venta: VentaDeMembresia | null }> {
+    return this.http.get<{ venta: VentaDeMembresia | null }>(`${this.base}/${id}/editar/`);
+  }
+
   /**
-   * Corrige la fecha de inicio. El backend conserva la duración y lleva el
-   * ingreso de la venta a ese día (`fecha_ingreso`, `null` si no hubo venta).
+   * Corrige fecha de inicio y/o plan. El backend ajusta venta, pago y deuda y
+   * lleva el ingreso al día de inicio (`fecha_ingreso`, `null` si no hubo venta).
    */
-  corregirFecha(id: number, fechaInicio: string): Observable<{ fecha_ingreso: string | null }> {
-    return this.http.post<{ fecha_ingreso: string | null }>(`${this.base}/${id}/corregir-fecha/`, {
-      fecha_inicio: fechaInicio,
-    });
+  editar(
+    id: number,
+    datos: { fecha_inicio: string; plan_id?: number; monto_pagado?: string },
+  ): Observable<{ fecha_ingreso: string | null }> {
+    return this.http.post<{ fecha_ingreso: string | null }>(`${this.base}/${id}/editar/`, datos);
   }
 
   /**

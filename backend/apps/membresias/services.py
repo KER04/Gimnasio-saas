@@ -20,6 +20,7 @@ importa esta función en vez de recalcularla.
 ``str(exc)`` como mensaje, en español.
 """
 import datetime
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.db import DatabaseError, transaction
@@ -244,54 +245,100 @@ def cancelar_membresia(*, membresia, usuario, motivo, using='default'):
 
 
 # ---------------------------------------------------------------------------
-# A5. Corrección de la fecha de inicio.
+# A5. Edición de una membresía: fecha de inicio y plan.
 # ---------------------------------------------------------------------------
 
-#: Margen para corregir en cualquiera de los dos sentidos. Más allá, lo
-#: normal es un año mal escrito.
+#: Margen para corregir la fecha en cualquiera de los dos sentidos. Más allá,
+#: lo normal es un año mal escrito.
 DIAS_MAXIMOS_CORRECCION = 365
 
 
-def corregir_fecha_inicio(*, membresia, fecha_inicio, usuario, using='default'):
-    """Cambia la fecha en que empezó una membresía y lleva su ingreso con ella.
+def editar_membresia(
+    *, membresia, fecha_inicio, usuario, plan=None, monto_pagado=None,
+    forma_pago=None, using='default',
+):
+    """Corrige una membresía mal registrada: su fecha de inicio, su plan o
+    ambos, y deja la venta, el pago y la deuda como si se hubiera cargado bien.
 
-    La membresía conserva su duración (``fecha_fin`` se desplaza igual).
+    **Fechas.** Sin cambio de plan conserva su duración; con plan nuevo, la de
+    ese plan. Una renovación encadenada (empieza donde esta terminaba) se
+    desplaza con ella, sin tocar su ingreso: se cobró cuando se cobró.
 
-    El ingreso se cuenta el día en que INICIA la membresía, no el día en que
-    se cargó al sistema. Única excepción: un inicio posterior a la carga (se
-    pagó antes de empezar); ese dinero ya había entrado, así que se queda en
-    el día de la carga y nunca se manda al futuro.
+    **Ingreso.** Cuenta el día en que INICIA la membresía, no el día en que se
+    cargó. Si el inicio es posterior a la carga, se queda en el día de la
+    carga: ese dinero ya había entrado.
 
-    Se mueven la venta y su pago inicial, conservando la hora. Los abonos
-    posteriores se cobraron otro día y no se tocan. Una membresía sin venta
-    (asignada directamente o importada) no tiene ingreso que mover.
+    **Dinero (solo al cambiar de plan).** La línea de la venta pasa al plan y
+    precio nuevos y se recalculan total y estado. ``monto_pagado`` es lo que
+    el cliente ha pagado en total; sin indicarlo, quien había pagado todo
+    sigue al día y quien debía conserva lo abonado (hasta el total nuevo).
+    Los abonos posteriores no se modifican: el ajuste recae en el pago inicial.
 
     :returns: fecha en la que queda el ingreso, o ``None`` si no hay venta.
-    :raises MembresiaError: membresía cancelada o fecha fuera de margen.
+    :raises MembresiaError: membresía cancelada, fecha fuera de margen, plan
+        no válido o montos imposibles.
     """
     if membresia.estado == Membresia.EstadoMembresia.CANCELADA:
         raise MembresiaError('No se puede editar una membresía cancelada.')
 
     zona = ZoneInfo(membresia.tenant.zona_horaria)
     hoy = timezone.now().astimezone(zona).date()
-    if abs((hoy - fecha_inicio).days) > DIAS_MAXIMOS_CORRECCION:
+    cambia_fecha = fecha_inicio != membresia.fecha_inicio
+    if cambia_fecha and abs((hoy - fecha_inicio).days) > DIAS_MAXIMOS_CORRECCION:
         raise MembresiaError(
             'La fecha de inicio no puede estar a más de un año de hoy. Revisa el año.'
         )
 
-    anterior = {'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin)}
-    duracion = membresia.fecha_fin - membresia.fecha_inicio
+    cambia_plan = plan is not None and plan.id != membresia.plan_id
+    if cambia_plan:
+        if plan.tipo == Plan.TipoPlan.POR_SESION or not plan.duracion_dias:
+            raise MembresiaError('Ese plan no tiene vigencia; no se puede usar en una membresía.')
+        if not plan.activo:
+            raise MembresiaError('Ese plan está dado de baja.')
+        if plan.sede_id and plan.sede_id != membresia.sede_id:
+            raise MembresiaError('Ese plan no está disponible en la sede de la membresía.')
+    elif monto_pagado is not None:
+        raise MembresiaError('El monto pagado solo se ajusta al cambiar de plan.')
+
+    anterior = {
+        'plan_id': membresia.plan_id, 'precio_pagado': str(membresia.precio_pagado),
+        'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin),
+    }
+    fin_anterior = membresia.fecha_fin
+    plan_anterior_id = membresia.plan_id
+    duracion = (
+        datetime.timedelta(days=plan.duracion_dias) if cambia_plan
+        else membresia.fecha_fin - membresia.fecha_inicio
+    )
 
     try:
         with transaction.atomic(using=using):
             membresia.fecha_inicio = fecha_inicio
             membresia.fecha_fin = fecha_inicio + duracion
-            membresia.save(using=using, update_fields=['fecha_inicio', 'fecha_fin'])
-            nuevo = {'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin)}
+            if cambia_plan:
+                membresia.plan = plan
+                membresia.precio_pagado = plan.precio
+            membresia.save(
+                using=using,
+                update_fields=['plan', 'precio_pagado', 'fecha_inicio', 'fecha_fin'],
+            )
+            nuevo = {
+                'plan_id': membresia.plan_id, 'precio_pagado': str(membresia.precio_pagado),
+                'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin),
+            }
+            _desplazar_encadenadas(membresia, fin_anterior, using)
 
             dia_ingreso = None
             if membresia.venta_id:
                 venta = Venta.objects.using(using).select_for_update().get(pk=membresia.venta_id)
+                if venta.estado != Venta.EstadoVenta.ANULADA:
+                    if cambia_plan:
+                        antes, despues = _cambiar_plan_en_venta(
+                            venta, plan_anterior_id, plan, usuario, monto_pagado, forma_pago, using,
+                        )
+                        anterior.update(antes)
+                        nuevo.update(despues)
+                        venta.refresh_from_db(using=using)
                 dia_ingreso, cambio = _mover_ingreso(venta, zona, using)
                 if cambio:
                     anterior['fecha_venta'], nuevo['fecha_venta'] = cambio
@@ -311,6 +358,109 @@ def corregir_fecha_inicio(*, membresia, fecha_inicio, usuario, using='default'):
         raise MembresiaError(_mensaje_limpio_postgres(exc)) from exc
 
     return dia_ingreso
+
+
+def _desplazar_encadenadas(membresia, fin_anterior, using):
+    """Las renovaciones que empezaban justo donde terminaba ``membresia``
+    siguen empezando donde termina ahora: ni se pierden días pagados ni se
+    solapan."""
+    if membresia.fecha_fin == fin_anterior:
+        return
+    for siguiente in (
+        Membresia.objects.using(using)
+        .filter(membresia_anterior_id=membresia.id, fecha_inicio=fin_anterior)
+        .exclude(estado=Membresia.EstadoMembresia.CANCELADA)
+    ):
+        fin_siguiente = siguiente.fecha_fin
+        duracion = siguiente.fecha_fin - siguiente.fecha_inicio
+        siguiente.fecha_inicio = membresia.fecha_fin
+        siguiente.fecha_fin = siguiente.fecha_inicio + duracion
+        siguiente.save(using=using, update_fields=['fecha_inicio', 'fecha_fin'])
+        _desplazar_encadenadas(siguiente, fin_siguiente, using)
+
+
+def resumen_venta_de_membresia(membresia, using='default'):
+    """Cifras de la venta que la pantalla de edición necesita para proponer
+    el monto pagado. ``None`` si la membresía no tiene venta vigente."""
+    venta = membresia.venta
+    if venta is None or venta.estado == Venta.EstadoVenta.ANULADA:
+        return None
+    pagos = list(Pago.objects.using(using).filter(venta_id=venta.id, anulado=False))
+    linea = venta.detalles.using(using).filter(plan_id=membresia.plan_id).first()
+    return {
+        'total': venta.total,
+        'pagado': sum((p.monto for p in pagos), Decimal('0')),
+        'abonado': sum((p.monto for p in pagos if not p.es_pago_inicial), Decimal('0')),
+        'precio_linea': linea.precio_unitario if linea else Decimal('0'),
+        'descuento': venta.descuento,
+    }
+
+
+def _cambiar_plan_en_venta(venta, plan_anterior_id, plan, usuario, monto_pagado, forma_pago, using):
+    """Reescribe la línea del plan y ajusta total, pago inicial y estado.
+    Devuelve ``(antes, despues)`` para la auditoría."""
+    # Import local: ``apps.ventas.services`` ya importa este módulo.
+    from apps.ventas.services import _derivar_categoria_ingreso_plan
+
+    linea = venta.detalles.using(using).filter(plan_id=plan_anterior_id).first()
+    if linea is None:
+        raise MembresiaError('No se encontró el plan dentro de la venta; anúlala y regístrala de nuevo.')
+
+    pagos = list(Pago.objects.using(using).filter(venta_id=venta.id, anulado=False))
+    pagado = sum((p.monto for p in pagos), Decimal('0'))
+    abonado = sum((p.monto for p in pagos if not p.es_pago_inicial), Decimal('0'))
+    iniciales = [p for p in pagos if p.es_pago_inicial]
+
+    subtotal = venta.subtotal + (plan.precio - linea.precio_unitario) * linea.cantidad
+    if venta.descuento > subtotal:
+        raise MembresiaError('El descuento de la venta supera el precio del plan nuevo; anula la venta.')
+    total = subtotal - venta.descuento
+
+    if monto_pagado is None:
+        monto_pagado = total if pagado >= venta.total else min(pagado, total)
+    if monto_pagado > total:
+        raise MembresiaError(f'Lo pagado (${monto_pagado:,.0f}) no puede superar el total (${total:,.0f}).')
+    if monto_pagado < abonado:
+        raise MembresiaError(
+            f'Esta venta ya tiene abonos por ${abonado:,.0f}: lo pagado no puede ser menor.'
+        )
+
+    venta.detalles.using(using).filter(pk=linea.pk).update(
+        plan=plan,
+        descripcion=plan.nombre,
+        precio_unitario=plan.precio,
+        categoria_ingreso=_derivar_categoria_ingreso_plan(plan, venta.tenant, using=using),
+    )
+
+    inicial = monto_pagado - abonado
+    ids = [p.pk for p in iniciales]
+    if inicial == 0:
+        # `ck_pagos_monto` no admite cero: se anula, no se borra.
+        Pago.objects.using(using).filter(pk__in=ids).update(anulado=True)
+    elif iniciales:
+        Pago.objects.using(using).filter(pk=ids[0]).update(monto=inicial)
+        Pago.objects.using(using).filter(pk__in=ids[1:]).update(anulado=True)
+    else:
+        Pago.objects.using(using).create(
+            tenant=venta.tenant, venta=venta, usuario=usuario, monto=inicial,
+            forma_pago=forma_pago or Pago.FormaPago.EFECTIVO, es_pago_inicial=True,
+            fecha_hora=venta.fecha_hora,
+        )
+    if forma_pago:
+        Pago.objects.using(using).filter(venta_id=venta.id, es_pago_inicial=True, anulado=False).update(
+            forma_pago=forma_pago,
+        )
+
+    if monto_pagado >= total:
+        estado = Venta.EstadoVenta.PAGADA
+    elif monto_pagado > 0:
+        estado = Venta.EstadoVenta.PARCIAL
+    else:
+        estado = Venta.EstadoVenta.PENDIENTE
+
+    antes = {'total_venta': str(venta.total), 'pagado': str(pagado)}
+    Venta.objects.using(using).filter(pk=venta.pk).update(subtotal=subtotal, total=total, estado=estado)
+    return antes, {'total_venta': str(total), 'pagado': str(monto_pagado)}
 
 
 def _mover_ingreso(venta, zona, using):
