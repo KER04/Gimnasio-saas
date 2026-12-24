@@ -20,12 +20,14 @@ importa esta función en vez de recalcularla.
 ``str(exc)`` como mensaje, en español.
 """
 import datetime
+from zoneinfo import ZoneInfo
 
 from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from apps.auditoria.models import Auditoria
 from apps.auditoria.services import registrar_auditoria
+from apps.ventas.models import Pago, Venta
 
 from .models import Membresia, Plan
 
@@ -239,3 +241,102 @@ def cancelar_membresia(*, membresia, usuario, motivo, using='default'):
         raise MembresiaError(_mensaje_limpio_postgres(exc)) from exc
 
     return membresia
+
+
+# ---------------------------------------------------------------------------
+# A5. Corrección de la fecha de inicio.
+# ---------------------------------------------------------------------------
+
+#: Margen para corregir en cualquiera de los dos sentidos. Más allá, lo
+#: normal es un año mal escrito.
+DIAS_MAXIMOS_CORRECCION = 365
+
+
+def corregir_fecha_inicio(*, membresia, fecha_inicio, usuario, using='default'):
+    """Cambia la fecha en que empezó una membresía y lleva su ingreso con ella.
+
+    La membresía conserva su duración (``fecha_fin`` se desplaza igual).
+
+    El ingreso se cuenta el día en que INICIA la membresía, no el día en que
+    se cargó al sistema. Única excepción: un inicio posterior a la carga (se
+    pagó antes de empezar); ese dinero ya había entrado, así que se queda en
+    el día de la carga y nunca se manda al futuro.
+
+    Se mueven la venta y su pago inicial, conservando la hora. Los abonos
+    posteriores se cobraron otro día y no se tocan. Una membresía sin venta
+    (asignada directamente o importada) no tiene ingreso que mover.
+
+    :returns: fecha en la que queda el ingreso, o ``None`` si no hay venta.
+    :raises MembresiaError: membresía cancelada o fecha fuera de margen.
+    """
+    if membresia.estado == Membresia.EstadoMembresia.CANCELADA:
+        raise MembresiaError('No se puede editar una membresía cancelada.')
+
+    zona = ZoneInfo(membresia.tenant.zona_horaria)
+    hoy = timezone.now().astimezone(zona).date()
+    if abs((hoy - fecha_inicio).days) > DIAS_MAXIMOS_CORRECCION:
+        raise MembresiaError(
+            'La fecha de inicio no puede estar a más de un año de hoy. Revisa el año.'
+        )
+
+    anterior = {'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin)}
+    duracion = membresia.fecha_fin - membresia.fecha_inicio
+
+    try:
+        with transaction.atomic(using=using):
+            membresia.fecha_inicio = fecha_inicio
+            membresia.fecha_fin = fecha_inicio + duracion
+            membresia.save(using=using, update_fields=['fecha_inicio', 'fecha_fin'])
+            nuevo = {'fecha_inicio': str(membresia.fecha_inicio), 'fecha_fin': str(membresia.fecha_fin)}
+
+            dia_ingreso = None
+            if membresia.venta_id:
+                venta = Venta.objects.using(using).select_for_update().get(pk=membresia.venta_id)
+                dia_ingreso, cambio = _mover_ingreso(venta, zona, using)
+                if cambio:
+                    anterior['fecha_venta'], nuevo['fecha_venta'] = cambio
+
+            registrar_auditoria(
+                tenant_id=membresia.tenant_id,
+                usuario_id=usuario.id,
+                sede_id=membresia.sede_id,
+                entidad='membresias',
+                entidad_id=membresia.id,
+                accion=Auditoria.AccionAuditoria.ACTUALIZAR,
+                valor_anterior=anterior,
+                valor_nuevo=nuevo,
+                using=using,
+            )
+    except DatabaseError as exc:
+        raise MembresiaError(_mensaje_limpio_postgres(exc)) from exc
+
+    return dia_ingreso
+
+
+def _mover_ingreso(venta, zona, using):
+    """Pone la venta y su pago inicial en el día que corresponde según las
+    membresías vigentes de esa venta. Devuelve ``(dia, cambio)``, donde
+    ``cambio`` es ``(antes, despues)`` en ISO o ``None`` si no se movió."""
+    dia_actual = venta.fecha_hora.astimezone(zona).date()
+    inicios = list(
+        Membresia.objects.using(using)
+        .filter(venta_id=venta.id)
+        .exclude(estado=Membresia.EstadoMembresia.CANCELADA)
+        .values_list('fecha_inicio', flat=True)
+    )
+    if venta.estado == Venta.EstadoVenta.ANULADA or not inicios:
+        return dia_actual, None
+
+    dia = min(min(inicios), venta.creado_en.astimezone(zona).date())
+    if dia == dia_actual:
+        return dia, None
+
+    def trasladar(instante):
+        hora = instante.astimezone(zona).time()
+        return datetime.datetime.combine(dia, hora, tzinfo=zona)
+
+    nueva = trasladar(venta.fecha_hora)
+    Venta.objects.using(using).filter(pk=venta.pk).update(fecha_hora=nueva)
+    for pago in Pago.objects.using(using).filter(venta_id=venta.id, es_pago_inicial=True):
+        Pago.objects.using(using).filter(pk=pago.pk).update(fecha_hora=trasladar(pago.fecha_hora))
+    return dia, (venta.fecha_hora.isoformat(), nueva.isoformat())

@@ -134,16 +134,11 @@
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="text-headline-md text-on-surface">
-            {{ renovandoDe() ? 'Renovar membresía' : 'Añadir membresía' }}
+            Añadir membresía
           </h3>
           <p class="text-xs text-on-surface-variant mt-0.5">
-            @if (renovandoDe(); as m) {
-              Renovar es vender el mismo plan otra vez. Si la membresía sigue vigente, la nueva arranca el
-              <strong>{{ fechaCorta(m.fecha_fin) }}</strong> y no se pierden los días ya pagados.
-            } @else {
-              Registra la venta, el pago y la membresía. Si no paga todo hoy queda saldo pendiente, y lo
+            Registra la venta, el pago y la membresía. Si no paga todo hoy queda saldo pendiente, y lo
               cobras por abonos desde la sección Deuda.
-            }
           </p>
         </div>
         <button type="button" class="btn-icon" aria-label="Cerrar" (click)="cerrarVender()">
@@ -245,7 +240,11 @@
     <div class="card-base p-8 text-center text-sm text-on-surface-variant">Este cliente no tiene membresías registradas.</div>
     } @else if (membresias()) {
     <div class="flex flex-col gap-3">
-      @for (m of membresias()!; track m.id) {
+      @if (avisoMembresia()) {
+      <p class="rounded-[10px] bg-success-bg text-success-text text-sm px-3 py-2" role="status">{{ avisoMembresia() }}</p>
+      }
+
+      @for (m of membresiasVisibles(); track m.id) {
       <div class="card-base p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p class="text-sm font-medium text-on-surface">{{ nombrePlan(m.plan_id) }}</p>
@@ -261,14 +260,41 @@
           <span [class]="badgeMembresia(m.estado_calculado)">{{ etiquetaEstadoMembresia(m.estado_calculado) }}</span>
         </div>
 
-        @if (accionesDisponibles(m) && membresiaCancelando() !== m.id) {
+        @if (accionesDisponibles(m) && membresiaCancelando() !== m.id && membresiaEditando() !== m.id) {
         <div class="flex w-full justify-end gap-2">
           <button type="button" class="btn-outlined" (click)="abrirCancelar(m)">Cancelar</button>
-          <button type="button" class="btn-primary" (click)="abrirRenovar(m)">
-            <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
-            Renovar
+          <button type="button" class="btn-primary" (click)="abrirEditar(m)">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            Editar
           </button>
         </div>
+        }
+
+        @if (membresiaEditando() === m.id) {
+        <form class="w-full rounded-[10px] bg-surface-container-low p-3 flex flex-col gap-3" [formGroup]="formEditar"
+          (ngSubmit)="guardarFecha()" novalidate>
+          <div>
+            <label [attr.for]="'editar_fecha_' + m.id" class="block text-sm font-medium text-on-surface mb-1">
+              Fecha de inicio
+            </label>
+            <input [attr.id]="'editar_fecha_' + m.id" type="date" class="field-input" formControlName="fecha_inicio" />
+            <p class="mt-1 text-xs text-on-surface-variant">
+              El vencimiento se ajusta solo y el ingreso pasa a contar en la fecha de inicio. Si eliges un inicio
+              posterior al día en que se registró la venta, el ingreso queda en el día del registro.
+            </p>
+          </div>
+          @if (errorMembresiaAccion()) {
+          <p class="rounded-[10px] bg-danger-bg text-danger-text text-sm px-3 py-2">{{ errorMembresiaAccion() }}</p>
+          }
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" class="btn-outlined w-full sm:w-auto" (click)="cerrarPanelesDeMembresia()">
+              Volver
+            </button>
+            <button type="submit" class="btn-primary w-full sm:w-auto" [disabled]="procesandoMembresia()">
+              {{ procesandoMembresia() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        </form>
         }
 
         @if (errorMembresiaAccion() && membresiaCancelando() === m.id) {
@@ -277,7 +303,6 @@
         </p>
         }
 
-        <!-- Renovar: crea una membresía NUEVA encadenada a esta. -->
         <!-- Cancelar: revoca el acceso. El motivo queda en auditoría. -->
         @if (membresiaCancelando() === m.id) {
         <form class="w-full rounded-[10px] bg-danger-bg/40 p-3 flex flex-col gap-3" [formGroup]="formCancelar"
@@ -318,6 +343,16 @@
           </div>
         </form>
         }
+      </div>
+      }
+
+      @if (totalPaginasMembresias() > 1) {
+      <div class="flex items-center justify-end gap-2 text-sm text-on-surface-variant">
+        <button type="button" class="btn-outlined" [disabled]="paginaMembresias() === 1"
+          (click)="irAPaginaMembresias(paginaMembresias() - 1)">Anterior</button>
+        <span>Página {{ paginaMembresias() }} de {{ totalPaginasMembresias() }}</span>
+        <button type="button" class="btn-outlined" [disabled]="paginaMembresias() === totalPaginasMembresias()"
+          (click)="irAPaginaMembresias(paginaMembresias() + 1)">Siguiente</button>
       </div>
       }
     </div>

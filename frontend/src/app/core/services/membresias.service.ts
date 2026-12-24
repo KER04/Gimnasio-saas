@@ -43,6 +43,16 @@ export class MembresiasService {
   }
 
   /**
+   * Corrige la fecha de inicio. El backend conserva la duración y lleva el
+   * ingreso de la venta a ese día (`fecha_ingreso`, `null` si no hubo venta).
+   */
+  corregirFecha(id: number, fechaInicio: string): Observable<{ fecha_ingreso: string | null }> {
+    return this.http.post<{ fecha_ingreso: string | null }>(`${this.base}/${id}/corregir-fecha/`, {
+      fecha_inicio: fechaInicio,
+    });
+  }
+
+  /**
    * Cancela una membresía (revoca el acceso). El motivo es obligatorio y
    * queda registrado en auditoría; el backend rechaza (400) cancelar una que
    * ya lo está.

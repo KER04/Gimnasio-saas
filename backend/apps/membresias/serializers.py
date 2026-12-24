@@ -270,3 +270,7 @@ class PlanAdminSerializer(serializers.ModelSerializer):
         return self._guardar_o_traducir_duplicado(
             lambda: super(PlanAdminSerializer, self).update(instance, validated_data)
         )
+
+
+class CorregirFechaInputSerializer(serializers.Serializer):
+    fecha_inicio = serializers.DateField()

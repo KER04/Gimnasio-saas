@@ -17,13 +17,16 @@ from apps.organizacion.models import Sede
 from .models import Membresia, Plan
 from .serializers import (
     AsignarMembresiaInputSerializer,
-    CancelarMembresiaInputSerializer,
+    CancelarMembresiaInputSerializer, CorregirFechaInputSerializer,
     MembresiaPorVencerSerializer,
     MembresiaSerializer,
     PlanAdminSerializer,
     RenovarMembresiaInputSerializer,
 )
-from .services import MembresiaError, asignar_membresia, cancelar_membresia, renovar_membresia
+from .services import (
+    MembresiaError, asignar_membresia, cancelar_membresia, corregir_fecha_inicio,
+    renovar_membresia,
+)
 
 
 class MembresiaViewSet(
@@ -168,31 +171,66 @@ class MembresiaViewSet(
         salida = MembresiaSerializer(membresia, context=self.get_serializer_context())
         return Response(salida.data)
 
+    @action(detail=True, methods=['post'], url_path='corregir-fecha')
+    def corregir_fecha(self, request, pk=None):
+        """``POST /api/membresias/{id}/corregir-fecha/``: cambia la fecha de
+        inicio y lleva el ingreso de la venta a ese día."""
+        membresia = self.get_object()
+        entrada = CorregirFechaInputSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+
+        try:
+            dia_ingreso = corregir_fecha_inicio(
+                membresia=membresia,
+                fecha_inicio=entrada.validated_data['fecha_inicio'],
+                usuario=request.user,
+            )
+        except MembresiaError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({
+            'id': membresia.id,
+            'fecha_inicio': membresia.fecha_inicio,
+            'fecha_fin': membresia.fecha_fin,
+            'fecha_ingreso': dia_ingreso,
+        })
+
     @action(detail=False, methods=['get'], url_path='por-vencer')
     def por_vencer(self, request):
-        """``GET /api/membresias/por-vencer/`` (``reportes.ver``, A5): las
-        que vencen en los próximos N días (N = ``dias_aviso_vencimiento`` del
-        tenant, ya aplicado por ``v_membresias_estado``) más las ya vencidas.
+        """``GET /api/membresias/por-vencer/`` (``reportes.ver``, A5): los
+        clientes cuya membresía vence en los próximos N días (N =
+        ``dias_aviso_vencimiento`` del tenant, ya aplicado por
+        ``v_membresias_estado``) o ya venció.
+
+        Una fila por cliente, según su ÚLTIMA membresía no cancelada (la de
+        ``fecha_fin`` más lejana, el mismo criterio que el listado de
+        clientes): quien ya renovó no es una alerta aunque la anterior conste
+        como vencida. Los clientes desactivados no salen.
         Orden: las más cercanas a hoy primero (vence hoy, vencidas hace poco,
         vencen mañana...); quien lleva meses sin renovar queda al final, porque
         ya no es una venta probable. Sin paginar: es un tablero de alertas,
         no un listado general (mismo criterio que ``/clientes/{id}/deuda/``).
         """
-        vistas = list(
-            VistaMembresiaEstado.objects.filter(
-                estado_calculado__in=[
-                    VistaMembresiaEstado.EstadoCalculado.VENCIDA,
-                    VistaMembresiaEstado.EstadoCalculado.VENCE_HOY,
-                    VistaMembresiaEstado.EstadoCalculado.POR_VENCER,
-                ],
-            )
+        ultimas = (
+            VistaMembresiaEstado.objects
+            .exclude(estado_calculado=VistaMembresiaEstado.EstadoCalculado.CANCELADA)
+            .order_by('cliente_id', '-fecha_fin', '-id')
+            .distinct('cliente_id')
         )
+        # El estado se filtra DESPUÉS de elegir la última: filtrar antes
+        # devolvería la vencida de quien ya tiene una posterior.
+        alertas = {
+            VistaMembresiaEstado.EstadoCalculado.VENCIDA,
+            VistaMembresiaEstado.EstadoCalculado.VENCE_HOY,
+            VistaMembresiaEstado.EstadoCalculado.POR_VENCER,
+        }
+        vistas = [v for v in ultimas if v.estado_calculado in alertas]
         # Cercanía a hoy; a igual distancia, primero la ya vencida.
         vistas.sort(key=lambda v: (abs(v.dias_restantes), v.dias_restantes > 0, v.fecha_fin))
         membresias_por_id = {
             m.id: m
             for m in Membresia.objects.select_related('cliente', 'plan')
-            .filter(id__in=[v.id for v in vistas])
+            .filter(id__in=[v.id for v in vistas], cliente__eliminado_en__isnull=True)
         }
 
         filas = []

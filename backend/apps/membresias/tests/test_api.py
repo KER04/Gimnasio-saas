@@ -36,9 +36,11 @@ import datetime
 from decimal import Decimal
 
 from django.core.cache import cache
+from django.utils import timezone
 from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.clientes.models import Cliente
 from apps.core.tenant import tenant_context
 from apps.membresias.models import Membresia, Plan
 from apps.plataforma.models import Tenant
@@ -321,26 +323,80 @@ class PorVencerTestCase(TestCase):
         cls.datos = crear_escenario_pos('memb-porvencer', 'PV')
         hoy = datetime.date.today()
         with tenant_context(cls.datos['tenant'].id):
-            comun = dict(
-                tenant=cls.datos['tenant'], cliente=cls.datos['cliente'],
-                plan=cls.datos['plan_mensual'], sede=cls.datos['sede'],
-                vendedor=cls.datos['usuario_admin'], precio_pagado=cls.datos['plan_mensual'].precio,
-            )
+            # Un cliente por membresía: el tablero muestra una fila por cliente.
             # A 8 días: con dias_aviso=5 (por defecto) NO aparece; con
             # dias_aviso=10 SÍ.
             cls.m_8_dias = Membresia.objects.create(
-                fecha_inicio=hoy, fecha_fin=hoy + datetime.timedelta(days=8), **comun,
+                fecha_inicio=hoy, fecha_fin=hoy + datetime.timedelta(days=8),
+                **cls._comun(cls._cliente('ocho')),
             )
             # A 2 días: aparece en ambos casos.
             cls.m_2_dias = Membresia.objects.create(
-                fecha_inicio=hoy, fecha_fin=hoy + datetime.timedelta(days=2), **comun,
+                fecha_inicio=hoy, fecha_fin=hoy + datetime.timedelta(days=2),
+                **cls._comun(cls.datos['cliente']),
             )
             # Vencida hace 1 día: aparece siempre.
             cls.m_vencida = Membresia.objects.create(
                 fecha_inicio=hoy - datetime.timedelta(days=31),
                 fecha_fin=hoy - datetime.timedelta(days=1),
-                **comun,
+                **cls._comun(cls._cliente('vencida')),
             )
+
+    @classmethod
+    def _cliente(cls, sufijo):
+        return Cliente.objects.create(
+            tenant=cls.datos['tenant'], sede_origen=cls.datos['sede'],
+            nombre=f'Cliente {sufijo}', cedula=f'CED-PV-{sufijo}',
+        )
+
+    @classmethod
+    def _comun(cls, cliente):
+        return dict(
+            tenant=cls.datos['tenant'], cliente=cliente,
+            plan=cls.datos['plan_mensual'], sede=cls.datos['sede'],
+            vendedor=cls.datos['usuario_admin'], precio_pagado=cls.datos['plan_mensual'].precio,
+        )
+
+    def _membresia(self, cliente, inicio_en, fin_en, **extra):
+        hoy = datetime.date.today()
+        return Membresia.objects.create(
+            fecha_inicio=hoy + datetime.timedelta(days=inicio_en),
+            fecha_fin=hoy + datetime.timedelta(days=fin_en),
+            **self._comun(cliente), **extra,
+        )
+
+    def test_quien_ya_renovo_no_es_una_alerta(self):
+        with tenant_context(self.datos['tenant'].id):
+            cliente = self._cliente('renovo')
+            self._membresia(cliente, -90, -60)
+            self._membresia(cliente, -5, 25)
+        ids = self._ids_por_vencer(self.datos['usuario_admin'], 'memb-porvencer')
+        self.assertEqual(ids, {self.m_2_dias.id, self.m_vencida.id})
+
+    def test_una_sola_fila_por_cliente_la_mas_reciente(self):
+        with tenant_context(self.datos['tenant'].id):
+            cliente = self._cliente('dos-vencidas')
+            self._membresia(cliente, -200, -170)
+            reciente = self._membresia(cliente, -140, -109)
+        ids = self._ids_por_vencer(self.datos['usuario_admin'], 'memb-porvencer')
+        self.assertEqual(ids, {self.m_2_dias.id, self.m_vencida.id, reciente.id})
+
+    def test_una_renovacion_cancelada_no_tapa_la_anterior(self):
+        with tenant_context(self.datos['tenant'].id):
+            cliente = self._cliente('cancelada')
+            anterior = self._membresia(cliente, -40, -10)
+            self._membresia(cliente, -5, 25, estado=Membresia.EstadoMembresia.CANCELADA,
+                            motivo_cancelacion='prueba')
+        ids = self._ids_por_vencer(self.datos['usuario_admin'], 'memb-porvencer')
+        self.assertIn(anterior.id, ids)
+
+    def test_cliente_desactivado_no_sale(self):
+        with tenant_context(self.datos['tenant'].id):
+            cliente = self._cliente('desactivado')
+            oculta = self._membresia(cliente, -40, -10)
+            Cliente.objects.filter(pk=cliente.pk).update(eliminado_en=timezone.now())
+        ids = self._ids_por_vencer(self.datos['usuario_admin'], 'memb-porvencer')
+        self.assertNotIn(oculta.id, ids)
 
     def _ids_por_vencer(self, usuario, subdominio):
         respuesta = self.client.get(
@@ -360,9 +416,7 @@ class PorVencerTestCase(TestCase):
         hoy = datetime.date.today()
         with tenant_context(datos['tenant'].id):
             antigua = Membresia.objects.create(
-                tenant=datos['tenant'], cliente=datos['cliente'],
-                plan=datos['plan_mensual'], sede=datos['sede'],
-                vendedor=datos['usuario_admin'], precio_pagado=datos['plan_mensual'].precio,
+                **self._comun(self._cliente('antigua')),
                 fecha_inicio=hoy - datetime.timedelta(days=150),
                 fecha_fin=hoy - datetime.timedelta(days=116),
             )

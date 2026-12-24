@@ -133,9 +133,6 @@ export class ClientesFicha {
    * Renovar, por tanto, es vender el mismo plan otra vez.
    */
   protected readonly panelVenderAbierto = signal(false);
-  /** Membresía desde la que se abrió el panel, si vino de una fila. Solo
-   * cambia el texto: el backend encadena mirando plan y fechas, no esto. */
-  protected readonly renovandoDe = signal<MembresiaResumen | null>(null);
   protected readonly vendiendo = signal(false);
   protected readonly errorVender = signal<string | null>(null);
 
@@ -203,6 +200,31 @@ export class ClientesFicha {
 
   protected readonly formCancelar = this.fb.nonNullable.group({
     motivo: this.fb.nonNullable.control('', [Validators.required]),
+  });
+
+  // --- Editar la fecha de inicio ---
+  protected readonly membresiaEditando = signal<number | null>(null);
+  /** Aviso tras guardar: dónde quedó el ingreso. */
+  protected readonly avisoMembresia = signal<string | null>(null);
+  protected readonly formEditar = this.fb.nonNullable.group({
+    fecha_inicio: this.fb.nonNullable.control('', [Validators.required]),
+  });
+
+  // --- Paginación de la lista de membresías (en memoria) ---
+  private static readonly MEMBRESIAS_POR_PAGINA = 3;
+  private readonly paginaPedida = signal(1);
+  protected readonly totalPaginasMembresias = computed(() =>
+    Math.max(1, Math.ceil((this.membresias()?.length ?? 0) / ClientesFicha.MEMBRESIAS_POR_PAGINA)),
+  );
+  protected readonly paginaMembresias = computed(() =>
+    Math.min(this.paginaPedida(), this.totalPaginasMembresias()),
+  );
+  /** La más reciente primero. */
+  protected readonly membresiasVisibles = computed(() => {
+    const desde = (this.paginaMembresias() - 1) * ClientesFicha.MEMBRESIAS_POR_PAGINA;
+    return [...(this.membresias() ?? [])]
+      .sort((a, b) => b.fecha_fin.localeCompare(a.fecha_fin) || b.id - a.id)
+      .slice(desde, desde + ClientesFicha.MEMBRESIAS_POR_PAGINA);
   });
 
   // --- Abonos sobre una venta con saldo ---
@@ -328,15 +350,47 @@ export class ClientesFicha {
     return this.puedeGestionarMembresias() && membresia.estado_calculado !== 'cancelada';
   }
 
-  /**
-   * Renovar es VENDER el mismo plan otra vez: abre el mismo panel con su plan
-   * ya elegido. El encadenado (no perder días pagados) lo resuelve el backend
-   * al crear la venta, comparando plan y fechas -- no depende de que se pulse
-   * aquí y no allá.
-   */
-  protected abrirRenovar(membresia: MembresiaResumen): void {
-    this.abrirVender(membresia.plan_id);
-    this.renovandoDe.set(membresia);
+  protected irAPaginaMembresias(pagina: number): void {
+    this.cerrarPanelesDeMembresia();
+    this.paginaPedida.set(pagina);
+  }
+
+  protected abrirEditar(membresia: MembresiaResumen): void {
+    this.cerrarVender();
+    this.cerrarPanelesDeMembresia();
+    this.formEditar.reset({ fecha_inicio: membresia.fecha_inicio });
+    this.membresiaEditando.set(membresia.id);
+  }
+
+  protected guardarFecha(): void {
+    const id = this.membresiaEditando();
+    if (this.procesandoMembresia() || id === null) {
+      return;
+    }
+    this.formEditar.markAllAsTouched();
+    if (this.formEditar.invalid) {
+      return;
+    }
+
+    this.procesandoMembresia.set(true);
+    this.errorMembresiaAccion.set(null);
+
+    this.membresiasService.corregirFecha(id, this.formEditar.getRawValue().fecha_inicio).subscribe({
+      next: ({ fecha_ingreso }) => {
+        this.procesandoMembresia.set(false);
+        this.cerrarPanelesDeMembresia();
+        this.avisoMembresia.set(
+          fecha_ingreso
+            ? `Fecha guardada. El ingreso de esta venta cuenta el ${this.fechaCorta(fecha_ingreso)}.`
+            : 'Fecha guardada. Esta membresía no tiene venta, así que no cambia ningún ingreso.',
+        );
+        this.recargarTrasMovimientoDeDinero();
+      },
+      error: (error: unknown) => {
+        this.procesandoMembresia.set(false);
+        this.errorMembresiaAccion.set(this.mensajeDeErrorAsignacion(error));
+      },
+    });
   }
 
   protected abrirCancelar(membresia: MembresiaResumen): void {
@@ -347,7 +401,9 @@ export class ClientesFicha {
 
   protected cerrarPanelesDeMembresia(): void {
     this.membresiaCancelando.set(null);
+    this.membresiaEditando.set(null);
     this.errorMembresiaAccion.set(null);
+    this.avisoMembresia.set(null);
   }
 
   protected cancelarMembresia(): void {
@@ -431,13 +487,9 @@ export class ClientesFicha {
     return this.formasPago[forma as FormaPago] ?? forma;
   }
 
-  /**
-   * @param planId plan preseleccionado. Lo pasa "Renovar" desde una fila; la
-   *   cabecera abre el panel sin plan para que se elija.
-   */
+  /** @param planId plan preseleccionado; sin él, se elige en el panel. */
   protected abrirVender(planId?: number): void {
     this.errorVender.set(null);
-    this.renovandoDe.set(null);
     this.cerrarPanelesDeMembresia();
 
     const plan = planId === undefined ? null : this.planes().find((p) => p.id === planId);
@@ -454,7 +506,6 @@ export class ClientesFicha {
 
   protected cerrarVender(): void {
     this.panelVenderAbierto.set(false);
-    this.renovandoDe.set(null);
     this.errorVender.set(null);
   }
 
