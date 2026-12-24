@@ -178,7 +178,7 @@ def _derivar_categoria_ingreso_plan(plan, tenant, using='default'):
 #: ingreso de la fecha de inicio indicada. Más allá, la venta se registra con
 #: la fecha de hoy (como siempre): sirve para dar de alta a un cliente cuya
 #: membresía empezó hace meses sin mover ingresos a un periodo ya revisado.
-DIAS_MAXIMOS_VENTA_RETROACTIVA = 30
+DIAS_MAXIMOS_VENTA_RETROACTIVA = 365
 
 
 def _instante_de_venta_retroactiva(tenant, fecha_inicio_membresia):
